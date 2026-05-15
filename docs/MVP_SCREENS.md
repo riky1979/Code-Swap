@@ -782,13 +782,14 @@ MVP 기본 정책:
 
 설계 단계에서 확정해야 할 항목이다.
 
-- 상품 제출 후 운영자 승인 방식을 필수로 할지
 - ZIP 파일 최대 용량
 - GitHub 링크를 구매 후에도 보여줄지
 - 판매자 문의를 MVP에 포함할지, 이메일 안내로 대체할지
 - 파일 저장소를 NCP Object Storage로 할지 Supabase Storage로 할지
+- 운영자가 직접 등록한 시드 상품은 검토 없이 바로 `ACTIVE`로 열지 정해야 한다.
 
 ## 22. 관련 문서
 
 - [기본 기획 문서](./PRODUCT_PLAN.md)
 - [MVP 데이터 모델 상세 설계](./DATA_MODEL.md)
+- [상품 등록 폼 명세](./LISTING_FORM_SPEC.md)

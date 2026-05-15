@@ -661,5 +661,11 @@ MVP 1차에서는 이메일 안내 또는 간단 문의 링크로 대체할 수 
 - Auth.js를 사용할지 Supabase Auth를 사용할지 최종 선택해야 한다.
 - 파일 저장소를 NCP Object Storage로 할지 Supabase Storage로 할지 정해야 한다.
 - 환불 승인 후 구매 자료 접근 권한을 유지할지 제한할지 정해야 한다.
-- 상품 검토를 모든 상품에 필수로 적용할지, 초기 운영자 등록 상품은 바로 `ACTIVE`로 열지 정해야 한다.
+- 운영자가 직접 등록한 시드 상품은 검토 없이 바로 `ACTIVE`로 열지 정해야 한다.
 - ZIP 파일 최대 용량을 정해야 한다.
+
+## 14. 관련 문서
+
+- [기본 기획 문서](./PRODUCT_PLAN.md)
+- [MVP 화면 구성](./MVP_SCREENS.md)
+- [상품 등록 폼 명세](./LISTING_FORM_SPEC.md)
