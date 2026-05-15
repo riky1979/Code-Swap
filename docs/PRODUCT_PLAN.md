@@ -314,7 +314,7 @@ MVP 데이터 모델은 거래를 작게 시작할 수 있도록 Listing, Launch
 - `estimated_monthly_cost`
 - `launch_pack_score`
 - `sale_mode`: `MULTI_LICENSE`, `EXCLUSIVE_TRANSFER`
-- `status`: `DRAFT`, `PENDING`, `ACTIVE`, `PAUSED`, `ARCHIVED`
+- `status`: `DRAFT`, `PENDING`, `NEEDS_CHANGES`, `ACTIVE`, `PAUSED`, `ARCHIVED`
 - `created_at`
 - `updated_at`
 
@@ -747,3 +747,4 @@ Launch Pack은 등록을 막는 절대 조건이 아니라, 상품 품질을 보
 ## 26. 관련 문서
 
 - [MVP 화면 구성](./MVP_SCREENS.md)
+- [MVP 데이터 모델 상세 설계](./DATA_MODEL.md)

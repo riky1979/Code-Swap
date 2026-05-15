@@ -786,5 +786,9 @@ MVP 기본 정책:
 - ZIP 파일 최대 용량
 - GitHub 링크를 구매 후에도 보여줄지
 - 판매자 문의를 MVP에 포함할지, 이메일 안내로 대체할지
-- 환불 요청 데이터를 별도 테이블로 둘지, Order 상태와 메모로 시작할지
 - 파일 저장소를 NCP Object Storage로 할지 Supabase Storage로 할지
+
+## 22. 관련 문서
+
+- [기본 기획 문서](./PRODUCT_PLAN.md)
+- [MVP 데이터 모델 상세 설계](./DATA_MODEL.md)
