@@ -1,0 +1,52 @@
+name: Bug report
+description: Report a reproducible problem in CodeSwap.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: Do not include secrets, tokens, private customer data, or exploitable vulnerability details. Use SECURITY.md for security reports.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Describe the observed problem.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps
+      description: Provide the smallest steps that reproduce the issue.
+      placeholder: |
+        1. Go to ...
+        2. Run ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification
+      description: List relevant commands and results, such as npm run check:release or npm run check:supabase.
+      placeholder: |
+        npm run check:release
+        npm run check:supabase
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Include screenshots or logs only after removing secrets and private data.

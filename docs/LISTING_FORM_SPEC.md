@@ -288,9 +288,11 @@ MVP에서는 GitHub Private 레포지토리 초대 자동화를 하지 않는다
 ### 파일 검증 규칙
 
 - 소스코드 ZIP은 필수다.
-- ZIP 파일 최대 용량은 별도 확정이 필요하다.
-- 파일 확장자와 MIME 타입을 모두 확인한다.
+- 업로드 기본 최대 용량은 50MiB이며 `CODESWAP_UPLOAD_MAX_BYTES`로 조정한다.
+- 소스코드 ZIP은 `.zip` 확장자를 확인한다.
 - private asset은 signed URL로만 제공한다.
+
+현재 구현은 파일 업로드 시 draft가 없으면 먼저 임시 저장으로 `DRAFT` listing을 만든 뒤 `POST /api/listings/{listingId}/assets`에서 판매자 권한을 확인하고 `listing-private` 또는 `listing-public` 버킷에 파일을 업로드한다. Supabase 설정이 없으면 검증 후 mock 업로드 응답을 반환한다.
 
 ### 공개 범위
 
@@ -418,6 +420,10 @@ stateDiagram-v2
     NEEDS_CHANGES --> DRAFT: seller edits
 ```
 
+현재 구현은 최종 단계의 `검토 제출` 버튼이 먼저 최신 입력값을 `POST /api/listings/drafts`로 저장한 뒤 `POST /api/listings/{listingId}/submit`을 호출한다. 제출 API는 판매자 권한을 확인하고, `DRAFT` 또는 `NEEDS_CHANGES` 상태에서만 `PENDING`으로 전환한다.
+
+판매자 대시보드에서 `DRAFT` 또는 `NEEDS_CHANGES` 상품을 수정하면 `/sell?listingId={listingId}`가 기존 `listings`, `listing_tech_tags`, `listing_env_vars`, `listing_assets`, `listing_launch_checks` 값을 읽어 폼 초기값으로 채운다. `ACTIVE` 상품은 공개 안정성을 위해 직접 수정하지 않는다. 활성 상품 변경은 `POST /api/listings/{listingId}/revision`이 원본을 복제한 `DRAFT` 개정 초안을 만들고, 운영자 승인 시 원본을 `PAUSED`, 개정본을 `ACTIVE`로 전환한다.
+
 ## 5. 임시 저장 정책
 
 ### 저장 방식
@@ -436,9 +442,13 @@ stateDiagram-v2
 - 로그인된 판매자
 - 상품 유형
 
+기존 상품 수정 저장은 `DRAFT`와 `NEEDS_CHANGES` 상태에서만 허용한다. `ACTIVE`, `PENDING`, `PAUSED`, `ARCHIVED` 상태의 기존 상품은 임시 저장과 자료 업로드를 거부한다.
+
 ### 제출 가능 조건
 
 제출은 4.10의 최소 요건을 만족해야 한다.
+
+서버 제출 검증은 필수 메타데이터, 기술 태그, Live Demo URL 또는 스크린샷, `SOURCE_ZIP`, `README`, `SETUP_GUIDE`, `ENV_EXAMPLE`, Launch Pack 체크 저장 여부를 다시 확인한다. Supabase 설정이 없으면 로컬 개발을 위해 mock 제출 응답을 반환한다.
 
 ## 6. 필드와 테이블 매핑 요약
 
