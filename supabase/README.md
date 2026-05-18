@@ -51,7 +51,7 @@ supabase start
 supabase db reset
 ```
 
-`seed.sql`은 로컬 개발용 사용자, 샘플 상품, 구매 완료 주문, 라이브러리 권한, 판매자 문의, 구매 자료 asset row를 만든다.
+`seed.sql`은 로컬 개발용 Supabase Auth 사용자와 email identity, 샘플 상품, 구매 완료 주문, 라이브러리 권한, 판매자 문의, 구매 자료 asset row를 만든다.
 
 | 계정 | 이메일 | 비밀번호 |
 |---|---|---|

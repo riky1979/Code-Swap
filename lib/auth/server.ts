@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { accessTokenCookieName } from "@/lib/auth/request";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { createSupabasePublicClient, createSupabaseUserClient } from "@/lib/supabase/client";
 
 export type ServerAuthProfile = {
   id: string;
@@ -61,7 +61,7 @@ export function redirectToForbidden(reason: "admin" | "purchase", nextPath: stri
 }
 
 async function getServerAuthProfile(nextPath: string): Promise<ServerAuthProfile | null> {
-  const supabase = createSupabaseAdminClient();
+  const supabase = createSupabasePublicClient();
 
   if (!supabase) {
     return null;
@@ -80,7 +80,13 @@ async function getServerAuthProfile(nextPath: string): Promise<ServerAuthProfile
     redirectToLogin(nextPath, "expired");
   }
 
-  const { data: profile } = await supabase
+  const userSupabase = createSupabaseUserClient(token);
+
+  if (!userSupabase) {
+    return null;
+  }
+
+  const { data: profile } = await userSupabase
     .from("user_profiles")
     .select("id, role")
     .eq("id", data.user.id)

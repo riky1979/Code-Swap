@@ -36,6 +36,8 @@ export const metadata = {
   description: "CodeSwap 환불 요청 운영자 검토 화면",
 };
 
+export const dynamic = "force-dynamic";
+
 const priceFormatter = new Intl.NumberFormat("ko-KR");
 const dateFormatter = new Intl.DateTimeFormat("ko-KR", {
   dateStyle: "medium",

@@ -20,6 +20,8 @@ export const metadata = {
   description: "CodeSwap 운영자 검토 대시보드",
 };
 
+export const dynamic = "force-dynamic";
+
 export default async function AdminPage() {
   await requireAdminAccess("/admin");
   const listings = await getAdminReviewListings();

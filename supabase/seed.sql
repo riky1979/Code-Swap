@@ -1,10 +1,20 @@
 insert into auth.users (
   id,
+  instance_id,
   aud,
   role,
   email,
   encrypted_password,
   email_confirmed_at,
+  confirmation_token,
+  recovery_token,
+  email_change_token_new,
+  email_change,
+  email_change_token_current,
+  reauthentication_token,
+  phone_change,
+  phone_change_token,
+  email_change_confirm_status,
   raw_app_meta_data,
   raw_user_meta_data,
   created_at,
@@ -13,11 +23,21 @@ insert into auth.users (
 values
   (
     '00000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000000',
     'authenticated',
     'authenticated',
     'seller@example.com',
     crypt('password123', gen_salt('bf')),
     now(),
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    0,
     '{"provider":"email","providers":["email"]}',
     '{"display_name":"minho.dev"}',
     now(),
@@ -25,11 +45,21 @@ values
   ),
   (
     '00000000-0000-0000-0000-000000000002',
+    '00000000-0000-0000-0000-000000000000',
     'authenticated',
     'authenticated',
     'buyer@example.com',
     crypt('password123', gen_salt('bf')),
     now(),
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    0,
     '{"provider":"email","providers":["email"]}',
     '{"display_name":"buyer.dev"}',
     now(),
@@ -37,17 +67,48 @@ values
   ),
   (
     '00000000-0000-0000-0000-000000000003',
+    '00000000-0000-0000-0000-000000000000',
     'authenticated',
     'authenticated',
     'admin@example.com',
     crypt('password123', gen_salt('bf')),
     now(),
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    0,
     '{"provider":"email","providers":["email"]}',
     '{"display_name":"admin"}',
     now(),
     now()
   )
 on conflict (id) do nothing;
+
+insert into auth.identities (
+  provider_id,
+  user_id,
+  identity_data,
+  provider,
+  last_sign_in_at,
+  created_at,
+  updated_at
+)
+select
+  id::text,
+  id,
+  jsonb_build_object('sub', id::text, 'email', email, 'email_verified', true, 'phone_verified', false),
+  'email',
+  now(),
+  now(),
+  now()
+from auth.users
+where email in ('seller@example.com', 'buyer@example.com', 'admin@example.com')
+on conflict (provider_id, provider) do nothing;
 
 insert into user_profiles (
   id,

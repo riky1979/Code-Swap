@@ -382,12 +382,16 @@ async function assertAdminPageRejectsUser(token) {
     redirect: "manual",
   });
   const location = response.headers.get("location") ?? "";
+  const html = await response.text();
+  const redirectsToForbidden =
+    location.includes("/forbidden") ||
+    (response.status === 200 && html.includes("NEXT_REDIRECT") && html.includes("/forbidden"));
 
   assert(
-    response.status >= 300 && response.status < 400,
+    response.status >= 300 && response.status < 400 || redirectsToForbidden,
     `/admin/notifications should redirect non-admin users, received ${response.status}`,
   );
-  assert(location.includes("/forbidden"), "non-admin redirect should point to forbidden page");
+  assert(redirectsToForbidden, "non-admin redirect should point to forbidden page");
 }
 
 async function assertHtml(path, expectedTexts, token) {

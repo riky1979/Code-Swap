@@ -27,6 +27,8 @@ export const metadata = {
   description: "CodeSwap 이메일 알림 outbox 운영자 화면",
 };
 
+export const dynamic = "force-dynamic";
+
 const dateFormatter = new Intl.DateTimeFormat("ko-KR", {
   dateStyle: "medium",
   timeStyle: "short",

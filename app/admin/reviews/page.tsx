@@ -25,6 +25,8 @@ export const metadata = {
   description: "CodeSwap 상품 검토 큐",
 };
 
+export const dynamic = "force-dynamic";
+
 type AdminReviewsPageProps = {
   searchParams: Promise<{
     page?: string;
