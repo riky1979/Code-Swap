@@ -1,0 +1,73 @@
+name: Supabase Smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-smoke-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  supabase-smoke:
+    name: Supabase DB, Storage, Auth Smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    env:
+      CODESWAP_DEV_ADMIN_ID: 00000000-0000-0000-0000-000000000003
+      CODESWAP_DEV_BUYER_ID: 00000000-0000-0000-0000-000000000002
+      CODESWAP_DEV_SELLER_ID: 00000000-0000-0000-0000-000000000001
+      CODESWAP_LOG_MOCK_EMAILS: "false"
+      CODESWAP_SMOKE_ADMIN_EMAIL: admin@example.com
+      CODESWAP_SMOKE_PASSWORD: password123
+      CODESWAP_SMOKE_SELLER_EMAIL: seller@example.com
+      CODESWAP_SUPABASE_SMOKE_PORT: 3011
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start Supabase
+        run: supabase start
+
+      - name: Reset Supabase database
+        run: supabase db reset
+
+      - name: Export Supabase local env
+        shell: bash
+        run: |
+          supabase status -o env > supabase.env
+          api_url="$(grep -E '^(API_URL|SUPABASE_URL)=' supabase.env | head -n 1 | cut -d= -f2-)"
+          anon_key="$(grep -E '^(ANON_KEY|SUPABASE_ANON_KEY)=' supabase.env | head -n 1 | cut -d= -f2-)"
+          service_role_key="$(grep -E '^(SERVICE_ROLE_KEY|SUPABASE_SERVICE_ROLE_KEY)=' supabase.env | head -n 1 | cut -d= -f2-)"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$api_url"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$anon_key"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$service_role_key"
+          } >> "$GITHUB_ENV"
+
+      - name: Run Supabase smoke
+        run: npm run check:supabase
+
+      - name: Stop Supabase
+        if: always()
+        run: supabase stop --no-backup

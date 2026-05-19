@@ -314,7 +314,7 @@ MVP 데이터 모델은 거래를 작게 시작할 수 있도록 Listing, Launch
 - `estimated_monthly_cost`
 - `launch_pack_score`
 - `sale_mode`: `MULTI_LICENSE`, `EXCLUSIVE_TRANSFER`
-- `status`: `DRAFT`, `PENDING`, `ACTIVE`, `PAUSED`, `ARCHIVED`
+- `status`: `DRAFT`, `PENDING`, `NEEDS_CHANGES`, `ACTIVE`, `PAUSED`, `ARCHIVED`
 - `created_at`
 - `updated_at`
 
@@ -738,9 +738,13 @@ Launch Pack은 등록을 막는 절대 조건이 아니라, 상품 품질을 보
 ## 25. 다음에 정할 것
 
 - 서비스명 확정
-- MVP 화면 구성
-- 상품 등록 폼 세부 항목
 - 구매 후 자료 제공 방식
 - TossPayments 결제 상세 플로우
 - 첫 매물 상세 기획과 실제 샘플 자료
-- 개발 스택
+- 파일 저장소와 배포 환경 최종 선택
+
+## 26. 관련 문서
+
+- [MVP 화면 구성](./MVP_SCREENS.md)
+- [MVP 데이터 모델 상세 설계](./DATA_MODEL.md)
+- [상품 등록 폼 명세](./LISTING_FORM_SPEC.md)
