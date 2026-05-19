@@ -36,6 +36,7 @@ if (response.status !== 0) {
     [
       `Could not apply GitHub branch protection for ${branchProtectionRepo}:${branchProtectionBranch}.`,
       "Install/authenticate gh with repo permission, ensure the required check exists, then run again.",
+      "GitHub Free private repositories may not support all branch protection settings; keep the dry-run payload as the release record and apply the rule after moving to a supported plan or public repository.",
       response.stderr.trim(),
     ]
       .filter(Boolean)

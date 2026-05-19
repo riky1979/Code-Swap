@@ -68,7 +68,7 @@ CodeSwap 문서는 주제별로 나눠 관리한다. 작업을 시작할 때는 
 - `npm run unit`: `buildHref`와 알림 재시도 동기화 payload 같은 순수 유틸리티 단위 검증
 - `npm run ci:verify`: GitHub Actions와 branch protection 문서의 required check 명세 검증
 - `npm run ci:branch-protection:apply -- --dry-run`: 원격 `main` branch protection 적용 payload 확인
-- `npm run ci:branch-protection`: 인증된 `gh` CLI로 원격 `main` branch protection 설정값 검증
+- `npm run ci:branch-protection`: 인증된 `gh` CLI와 지원되는 GitHub plan/repository visibility에서 원격 `main` branch protection 설정값 검증
 - `npm run secrets:verify`: git 커밋 후보 파일에서 명백한 토큰과 민감 env 값 혼입 여부 검증
 - `npm run typecheck`: TypeScript 타입 검증
 - `npm run build`: Next.js 프로덕션 빌드

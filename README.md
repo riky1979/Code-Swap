@@ -28,12 +28,12 @@ For DB, Storage, Auth, RLS, seed, or Supabase smoke fixture changes, also run th
 npm run check:supabase
 ```
 
-Remote branch protection can be applied only from an authenticated `gh` environment.
+Remote branch protection can be applied only from an authenticated `gh` environment on a GitHub plan/repository visibility that supports the configured rule. For GitHub Free private repositories, keep the dry-run payload as the release record and mark remote apply/verify as N/A.
 
 ```bash
 npm run ci:branch-protection:apply -- --dry-run
-npm run ci:branch-protection:apply
-npm run ci:branch-protection
+npm run ci:branch-protection:apply # supported plans/public repositories only
+npm run ci:branch-protection # after apply succeeds
 ```
 
 ## Documentation

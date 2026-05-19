@@ -139,6 +139,7 @@ GitHub UI에서 설정:
 - `gh` CLI 설치
 - `repo` 권한이 있는 GitHub 인증
 - 기본 CI가 최소 1회 실행되어 required check 이름이 GitHub에 등록된 상태
+- 현재 GitHub plan/repository visibility가 branch protection rule 적용을 지원하는 상태. GitHub Free private repository에서 제한이 걸리면 dry-run payload만 릴리스 기록으로 남기고 실제 적용은 public 전환 또는 지원 플랜 이후 진행한다.
 
 적용 전 payload 확인:
 
@@ -151,6 +152,8 @@ npm run ci:branch-protection:apply -- --dry-run
 ```bash
 npm run ci:branch-protection:apply
 ```
+
+GitHub Free private repository에서 branch protection/ruleset 기능 제한 오류가 발생하면 이 단계는 N/A로 기록한다. `npm run ci:branch-protection:apply -- --dry-run` 출력이 의도한 required check와 review 설정을 보존하므로, 릴리스 체크 자체는 dry-run으로 충분하다.
 
 기본 대상은 `riky1979/Code-Swap` 저장소의 `main` 브랜치다. 다른 fork나 브랜치에 적용할 때는 `CODESWAP_GITHUB_REPO=owner/repo` 또는 `CODESWAP_GITHUB_BRANCH=branch-name` 환경변수로 바꾼다.
 
@@ -192,5 +195,6 @@ npm run ci:branch-protection
 주의:
 
 - GitHub Free private repository에서는 일부 branch protection/ruleset 기능이 제한될 수 있다.
+- 기능 제한으로 apply/verify가 실패하면 PR에는 `branch protection apply/verify: N/A (GitHub Free private repository limitation)`로 남긴다.
 - Required check 이름은 workflow 파일의 job `name` 기준으로 등록된다.
 - `Supabase DB, Storage, Auth Smoke`는 Docker/Supabase CLI 의존성이 있으므로 기본 merge gate가 아니라 수동 검증 레인으로 유지한다.

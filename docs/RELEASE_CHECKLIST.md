@@ -24,12 +24,12 @@ npm run check:supabase
 
 ## 2. 원격 설정
 
-`main` branch protection은 GitHub 인증이 있는 환경에서만 적용한다.
+`main` branch protection은 GitHub 인증이 있고 현재 GitHub plan/repository visibility가 설정을 지원하는 환경에서만 적용한다. GitHub Free private repository에서 기능 제한으로 실패하면 dry-run payload를 릴리스 기록으로 남기고 실제 apply/verify는 public 전환 또는 지원 플랜 이후 N/A로 표시한다.
 
 ```bash
 npm run ci:branch-protection:apply -- --dry-run
-npm run ci:branch-protection:apply
-npm run ci:branch-protection
+npm run ci:branch-protection:apply # supported plans/public repositories only
+npm run ci:branch-protection # after apply succeeds
 ```
 
 현재 기본 대상은 `riky1979/Code-Swap` 저장소의 `main` 브랜치다. 다른 저장소나 브랜치에는 `CODESWAP_GITHUB_REPO=owner/repo`, `CODESWAP_GITHUB_BRANCH=branch-name`을 사용한다.
@@ -46,4 +46,4 @@ npm run ci:branch-protection
 - 기본 CI required check는 `Unit, Typecheck, Build, Smoke`다.
 - `Supabase DB, Storage, Auth Smoke`는 수동 실행 레인이며 required check로 지정하지 않는다.
 - Supabase 관련 변경이 있으면 수동 smoke 실행 결과를 PR 코멘트나 체크 로그로 남긴다.
-- 원격 branch protection 적용은 `gh` CLI 설치와 `repo` 권한 인증이 필요하다.
+- 원격 branch protection 적용은 `gh` CLI 설치, `repo` 권한 인증, 지원되는 GitHub plan/repository visibility가 필요하다.

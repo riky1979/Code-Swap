@@ -20,6 +20,7 @@ if (response.status !== 0) {
     [
       `Could not read GitHub branch protection for ${branchProtectionRepo}:${branchProtectionBranch}.`,
       "Install/authenticate gh with repo permission, then run this script again.",
+      "GitHub Free private repositories may not expose branch protection settings; treat verification as N/A until the repository is public or on a supported plan.",
       response.stderr.trim(),
     ]
       .filter(Boolean)
