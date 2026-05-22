@@ -18,6 +18,10 @@ export const metadata = {
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const { next, reason } = await searchParams;
   const returnPath = getSafeReturnPath(next);
+  const reasonMessage =
+    reason === "config"
+      ? "배포 환경의 Supabase 인증 설정을 확인한 뒤 다시 로그인해주세요."
+      : null;
 
   return (
     <main className="auth-shell">
@@ -39,6 +43,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <div className="auth-card">
           <AuthSessionCleanup shouldCleanup={reason === "expired"} />
           <LoginActions returnPath={returnPath} />
+          {reasonMessage ? <p className="payment-note error">{reasonMessage}</p> : null}
           <div className="auth-return">
             <ShieldCheck size={18} />
             <span>로그인 후 `{returnPath}` 화면으로 돌아갑니다.</span>

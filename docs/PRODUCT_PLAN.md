@@ -694,12 +694,12 @@ Launch Pack은 등록을 막는 절대 조건이 아니라, 상품 품질을 보
 - Frontend: Next.js App Router
 - Backend: Next.js API Routes
 - Database: PostgreSQL
-- BaaS 후보: Supabase
-- Auth: NextAuth.js 또는 Auth.js
+- BaaS: Supabase
+- Auth: Supabase Auth
 - Social Login: GitHub 로그인 우선
 - Payment: TossPayments
-- File Storage: NCP Object Storage 또는 Supabase Storage
-- Infra: 초기에는 배포 편의성을 우선하고, NCP는 상품 배포 가이드와 파일 저장 후보로 활용
+- File Storage: Supabase Storage
+- Infra: Vercel을 우선 배포 대상으로 둔다. NCP는 상품 배포 가이드와 v1 이후 자동 배포 후보로 남긴다.
 
 ### 기술 스택 원칙
 
@@ -718,7 +718,7 @@ Launch Pack은 등록을 막는 절대 조건이 아니라, 상품 품질을 보
 
 ## 24. 현재 결정된 방향
 
-- 서비스명은 임시로 CodeSwap을 사용한다.
+- MVP 서비스명은 CodeSwap으로 확정한다.
 - 초기 타겟은 개발자다.
 - 첫 차별화 기능은 Launch Pack이다.
 - MVP 상품 유형은 Code Pack과 MVP Pack으로 제한한다.
@@ -735,15 +735,25 @@ Launch Pack은 등록을 막는 절대 조건이 아니라, 상품 품질을 보
 - Environment Variable Preview와 기술 스택 태그 필터는 MVP부터 제공한다.
 - Clean-Transfer는 MVP에서는 Launch Pack 기반 수동 검증형 프로세스로 시작한다.
 
-## 25. 다음에 정할 것
+## 25. MVP 정책 확정
 
-- 서비스명 확정
-- 구매 후 자료 제공 방식
-- TossPayments 결제 상세 플로우
-- 첫 매물 상세 기획과 실제 샘플 자료
-- 파일 저장소와 배포 환경 최종 선택
+- 구매 후 자료 제공은 Supabase Storage private asset과 짧은 만료 signed URL을 기준으로 한다.
+- README, Setup Guide, `.env.example`은 구매 자료 상세에서 미리보기하되, 등록은 파일 업로드를 기준으로 한다.
+- TossPayments 흐름은 결제 전 `PENDING` 주문 생성, 승인 API에서 금액 검증, 성공 시 `library_items` 생성 순서로 고정한다. secret이 없는 로컬 환경만 mock 승인을 사용한다.
+- 일반 판매 상품은 유료 중심으로 운영한다. `0원` 상품은 운영자 시드, 프로모션, 테스트 매물에 한해 허용하고 self-serve 무료 배포 UX는 v0.2 이후로 둔다.
+- 환불 승인 후에도 `library_items`는 감사와 분쟁 이력 보존을 위해 유지한다. 환불 후 재다운로드 제한은 v0.2 권한 정책에서 별도 검토한다.
+- 운영자가 직접 준비한 공식 시드 상품은 seed 또는 운영자 도구에서 바로 `ACTIVE`로 열 수 있다. 일반 판매자 상품은 `PENDING` 검토를 거쳐야 한다.
+- 소스코드 ZIP 업로드 기본 최대 용량은 50MiB이며 `CODESWAP_UPLOAD_MAX_BYTES`로 운영 환경에서 조정한다.
 
-## 26. 관련 문서
+## 26. MVP 이후 다음 단계 기획
+
+- v0.2의 1순위 후보는 Launch Pack 자동 검증이다. ZIP 내부 secret scan, 필수 파일 존재 확인, README/Setup Guide 품질 체크, 실행 명령어 dry-run 후보 추출부터 시작한다.
+- 판매자 온보딩은 GitHub 프로필 보강, 판매자 체크리스트, 첫 상품 등록 도움말, 운영자 검토 피드백 템플릿을 우선한다.
+- 구매자 신뢰 지표는 리뷰 요약, 실행 성공률, 환불 요청률, 최근 업데이트 일자를 상품 상세에 더 명확히 드러내는 방향으로 확장한다.
+- 운영 자동화는 환불 승인 후 접근 권한 정책, 알림 재시도 운영 기준, 향후 판매자 정산 모델을 순서대로 다룬다.
+- 성장 실험은 공식 시드 매물 추가, 카테고리/태그 SEO, 무료 또는 저가 샘플 Pack 제공으로 검증한다.
+
+## 27. 관련 문서
 
 - [MVP 화면 구성](./MVP_SCREENS.md)
 - [MVP 데이터 모델 상세 설계](./DATA_MODEL.md)

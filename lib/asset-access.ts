@@ -61,9 +61,7 @@ export async function resolveAssetUserId(
   request: Request,
   supabase: NonNullable<ReturnType<typeof createSupabaseAdminClient>>,
 ) {
-  return (await resolveRequestUserId(request, supabase)) ??
-    process.env.CODESWAP_DEV_BUYER_ID ??
-    null;
+  return resolveRequestUserId(request, supabase);
 }
 
 export async function canAccessAsset({

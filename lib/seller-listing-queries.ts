@@ -1,5 +1,7 @@
 import { listings as fallbackListings } from "@/lib/listings";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { canUseRuntimeMockFallback } from "@/lib/runtime-guards";
+import { getSellerInquiryOperationalSla } from "@/lib/operations-sla";
 
 export type SellerListing = {
   id: string;
@@ -323,10 +325,11 @@ const editableStatuses = new Set<SellerListing["status"]>(["DRAFT", "NEEDS_CHANG
 
 export async function getSellerListings(sellerIdOverride?: string): Promise<SellerListing[]> {
   const supabase = createSupabaseAdminClient();
-  const sellerId = sellerIdOverride ?? process.env.CODESWAP_DEV_SELLER_ID;
+  const sellerId = sellerIdOverride ??
+    (canUseRuntimeMockFallback() ? process.env.CODESWAP_DEV_SELLER_ID : undefined);
 
   if (!supabase || !sellerId) {
-    return getFallbackSellerListings();
+    return canUseRuntimeMockFallback() ? getFallbackSellerListings() : [];
   }
 
   const { data, error } = await supabase
@@ -336,7 +339,7 @@ export async function getSellerListings(sellerIdOverride?: string): Promise<Sell
     .order("updated_at", { ascending: false });
 
   if (error || !data) {
-    return getFallbackSellerListings();
+    return canUseRuntimeMockFallback() ? getFallbackSellerListings() : [];
   }
 
   const listingRows = data as unknown as SellerListingRow[];
@@ -380,11 +383,14 @@ export async function getSellerSales(
   options: SellerSaleQueryOptions = {},
 ): Promise<SellerSale[]> {
   const supabase = createSupabaseAdminClient();
-  const sellerId = sellerIdOverride ?? process.env.CODESWAP_DEV_SELLER_ID;
+  const sellerId = sellerIdOverride ??
+    (canUseRuntimeMockFallback() ? process.env.CODESWAP_DEV_SELLER_ID : undefined);
   const statusFilter = options.statusFilter ?? "ALL";
 
   if (!supabase || !sellerId) {
-    return applySellerSaleQuery(getFallbackSellerSales(), options);
+    return canUseRuntimeMockFallback()
+      ? applySellerSaleQuery(getFallbackSellerSales(), options)
+      : [];
   }
 
   let query = supabase
@@ -400,7 +406,9 @@ export async function getSellerSales(
   const { data, error } = await query;
 
   if (error || !data) {
-    return applySellerSaleQuery(getFallbackSellerSales(), options);
+    return canUseRuntimeMockFallback()
+      ? applySellerSaleQuery(getFallbackSellerSales(), options)
+      : [];
   }
 
   return applySellerSaleQuery((data as unknown as SellerSaleRow[]).map(mapSellerSale), options);
@@ -424,10 +432,11 @@ export function getSellerSalesSummary(sales: SellerSale[]) {
 
 export async function getSellerInquiries(sellerIdOverride?: string): Promise<SellerInquiry[]> {
   const supabase = createSupabaseAdminClient();
-  const sellerId = sellerIdOverride ?? process.env.CODESWAP_DEV_SELLER_ID;
+  const sellerId = sellerIdOverride ??
+    (canUseRuntimeMockFallback() ? process.env.CODESWAP_DEV_SELLER_ID : undefined);
 
   if (!supabase || !sellerId) {
-    return getFallbackSellerInquiries();
+    return canUseRuntimeMockFallback() ? getFallbackSellerInquiries() : [];
   }
 
   const sellerListings = await getSellerListings(sellerId);
@@ -453,11 +462,14 @@ export async function getSellerInquiries(sellerIdOverride?: string): Promise<Sel
     .map(mapSellerInquiry);
 }
 
-export function getSellerInquirySummary(inquiries: SellerInquiry[]) {
+export function getSellerInquirySummary(inquiries: SellerInquiry[], now = new Date()) {
   return {
     totalCount: inquiries.length,
     openCount: inquiries.filter((inquiry) => inquiry.inquiryStatus === "OPEN").length,
     resolvedCount: inquiries.filter((inquiry) => inquiry.inquiryStatus === "RESOLVED").length,
+    slaOverdueCount: inquiries.filter((inquiry) =>
+      getSellerInquiryOperationalSla(inquiry.inquiryStatus, inquiry.createdAt, now).isOverdue,
+    ).length,
     pendingCount: inquiries.filter((inquiry) =>
       inquiry.notificationStatus === "PENDING" || inquiry.notificationStatus === "FAILED",
     ).length,
@@ -470,14 +482,15 @@ export async function getSellerListingDraft(
   sellerIdOverride?: string,
 ): Promise<SellerListingDraft | null> {
   const supabase = createSupabaseAdminClient();
-  const sellerId = sellerIdOverride ?? process.env.CODESWAP_DEV_SELLER_ID;
+  const sellerId = sellerIdOverride ??
+    (canUseRuntimeMockFallback() ? process.env.CODESWAP_DEV_SELLER_ID : undefined);
 
   if (!listingId) {
     return null;
   }
 
   if (!supabase || !sellerId) {
-    return getFallbackSellerListingDraft(listingId);
+    return canUseRuntimeMockFallback() ? getFallbackSellerListingDraft(listingId) : null;
   }
 
   const { data, error } = await supabase

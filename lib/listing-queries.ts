@@ -1,6 +1,8 @@
 import { createSupabasePublicClient, hasSupabaseConfig } from "@/lib/supabase/client";
 import { Listing, listings as fallbackListings } from "@/lib/listings";
 import { PageResult, paginateItems } from "@/lib/pagination";
+import { getLicenseSummary, getRefundSummary } from "@/lib/policy-copy";
+import { canUseRuntimeMockFallback } from "@/lib/runtime-guards";
 
 export type ListingTypeFilter = "ALL" | "CODE_PACK" | "MVP_PACK";
 export type ListingSortOrder = "recent" | "price-low" | "price-high" | "setup" | "launch";
@@ -99,7 +101,9 @@ export async function getListings(options: ListingQueryOptions = {}): Promise<Li
   const supabase = createSupabasePublicClient();
 
   if (!supabase) {
-    return applyListingQuery(fallbackListings, options);
+    return canUseRuntimeMockFallback()
+      ? applyListingQuery(fallbackListings, options)
+      : [];
   }
 
   const { data, error } = await supabase
@@ -109,7 +113,9 @@ export async function getListings(options: ListingQueryOptions = {}): Promise<Li
     .order("created_at", { ascending: false });
 
   if (error || !data) {
-    return applyListingQuery(fallbackListings, options);
+    return canUseRuntimeMockFallback()
+      ? applyListingQuery(fallbackListings, options)
+      : [];
   }
 
   return applyListingQuery((data as unknown as ListingRow[]).map(mapListingRow), options);
@@ -126,7 +132,9 @@ export async function getListing(id: string): Promise<Listing | undefined> {
   const supabase = createSupabasePublicClient();
 
   if (!supabase) {
-    return fallbackListings.find((listing) => listing.id === id);
+    return canUseRuntimeMockFallback()
+      ? fallbackListings.find((listing) => listing.id === id)
+      : undefined;
   }
 
   const { data, error } = await supabase
@@ -136,7 +144,9 @@ export async function getListing(id: string): Promise<Listing | undefined> {
     .maybeSingle();
 
   if (error || !data) {
-    return fallbackListings.find((listing) => listing.id === id);
+    return canUseRuntimeMockFallback()
+      ? fallbackListings.find((listing) => listing.id === id)
+      : undefined;
   }
 
   return mapListingRow(data as unknown as ListingRow);
@@ -144,9 +154,11 @@ export async function getListing(id: string): Promise<Listing | undefined> {
 
 export async function getListingStaticParams() {
   if (!hasSupabaseConfig()) {
-    return fallbackListings.map((listing) => ({
-      id: listing.id,
-    }));
+    return canUseRuntimeMockFallback()
+      ? fallbackListings.map((listing) => ({
+          id: listing.id,
+        }))
+      : [];
   }
 
   const listings = await getListings();
@@ -191,8 +203,8 @@ function mapListingRow(row: ListingRow): Listing {
     })),
     externalServices: services.length > 0 ? services : ["외부 서비스 없음"],
     setupCommands: ["npm install", "npm run dev"],
-    refundPolicy: row.refund_summary,
-    licenseSummary: row.license_summary,
+    refundPolicy: getRefundSummary(row.refund_summary),
+    licenseSummary: getLicenseSummary(row.license_summary),
     accent: accentByType[row.type],
   };
 }

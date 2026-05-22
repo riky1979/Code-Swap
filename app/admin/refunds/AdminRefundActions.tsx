@@ -1,16 +1,19 @@
 "use client";
 
-import { CheckCircle2, XCircle } from "lucide-react";
+import { CheckCircle2, Clock3, XCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ResultToast } from "@/components/ResultToast";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import type { AdminRefundRequest } from "@/lib/admin-refund-queries";
 
 type AdminRefundActionsProps = {
+  currentStatus: AdminRefundRequest["status"];
+  initialAdminNote: string;
   refundRequestId: string;
 };
 
-type RefundAction = "approve" | "reject";
+type RefundAction = "approve" | "reject" | "review";
 
 async function getAuthorizationHeader() {
   const supabase = createSupabaseBrowserClient();
@@ -25,9 +28,13 @@ async function getAuthorizationHeader() {
   return token ? `Bearer ${token}` : null;
 }
 
-export function AdminRefundActions({ refundRequestId }: AdminRefundActionsProps) {
+export function AdminRefundActions({
+  currentStatus,
+  initialAdminNote,
+  refundRequestId,
+}: AdminRefundActionsProps) {
   const router = useRouter();
-  const [adminNote, setAdminNote] = useState("");
+  const [adminNote, setAdminNote] = useState(initialAdminNote);
   const [message, setMessage] = useState("처리 대기");
   const [messageStatus, setMessageStatus] =
     useState<"idle" | "pending" | "success" | "error">("idle");
@@ -53,7 +60,7 @@ export function AdminRefundActions({ refundRequestId }: AdminRefundActionsProps)
       });
       const result = (await response.json()) as {
         refundStatus?: string;
-        orderStatus?: string;
+        orderStatus?: string | null;
         error?: string;
       };
 
@@ -63,7 +70,8 @@ export function AdminRefundActions({ refundRequestId }: AdminRefundActionsProps)
         return;
       }
 
-      setMessage(`처리 완료 · ${result.refundStatus} / 주문 ${result.orderStatus}`);
+      const orderMessage = result.orderStatus ? ` / 주문 ${result.orderStatus}` : "";
+      setMessage(`${getActionSuccessMessage(action)} · ${result.refundStatus}${orderMessage}`);
       setMessageStatus("success");
       router.refresh();
     } catch {
@@ -85,6 +93,15 @@ export function AdminRefundActions({ refundRequestId }: AdminRefundActionsProps)
           placeholder="승인 또는 반려 판단 근거"
         />
       </label>
+      <button
+        className="secondary-action compact-action"
+        disabled={isSubmitting}
+        type="button"
+        onClick={() => resolveRefund("review")}
+      >
+        {currentStatus === "REVIEWING" ? "검토 메모 저장" : "검토 중 저장"}
+        <Clock3 size={17} />
+      </button>
       <button
         className="primary-action compact-action"
         disabled={isSubmitting}
@@ -108,6 +125,10 @@ export function AdminRefundActions({ refundRequestId }: AdminRefundActionsProps)
       </ResultToast>
     </div>
   );
+}
+
+function getActionSuccessMessage(action: RefundAction) {
+  return action === "review" ? "검토 상태 저장 완료" : "처리 완료";
 }
 
 function getToastTitle(status: "idle" | "pending" | "success" | "error") {

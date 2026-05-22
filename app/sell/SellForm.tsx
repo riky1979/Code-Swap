@@ -21,6 +21,10 @@ import {
   recommendedTags,
   requiredAssets,
 } from "@/lib/listing-form";
+import {
+  STANDARD_LICENSE_SUMMARY,
+  STANDARD_REFUND_SUMMARY,
+} from "@/lib/policy-copy";
 import type { SellerListingDraft } from "@/lib/seller-listing-queries";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
@@ -467,6 +471,18 @@ export function SellForm({ initialDraft }: SellFormProps) {
           </p>
         </section>
 
+        <section className="seller-application-reminder">
+          <Info size={19} />
+          <p>
+            유료 베타 상품 공개는 운영자 승인 판매자만 진행합니다. 아직 승인 전이면
+            신청 기준을 먼저 확인해주세요.
+          </p>
+          <Link className="secondary-action compact-action" href="/seller/apply">
+            신청 기준 보기
+            <ArrowRight size={17} />
+          </Link>
+        </section>
+
         <form className="listing-form" onSubmit={(event) => event.preventDefault()}>
           {currentStep === 0 ? renderTypeStep() : null}
           {currentStep === 1 ? renderBasicStep() : null}
@@ -873,11 +889,8 @@ export function SellForm({ initialDraft }: SellFormProps) {
         <div className="policy-note">
           <Info size={20} />
           <strong>기본 구매 조건</strong>
-          <p>개인/상업적 사용 가능 · 수정 가능 · 재판매 금지</p>
-          <p>
-            문서대로 실행했는데 핵심 기능이 동작하지 않는 경우, 구매 후 24시간
-            이내 환불 검토를 요청할 수 있습니다.
-          </p>
+          <p>{STANDARD_LICENSE_SUMMARY}</p>
+          <p>{STANDARD_REFUND_SUMMARY}</p>
         </div>
       </section>
     );

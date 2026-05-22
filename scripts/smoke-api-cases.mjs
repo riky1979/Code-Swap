@@ -48,6 +48,7 @@ export function orderAndAssetApiCases(fixtures) {
           typeof json.content === "string" && json.content.includes("TossPayments"),
           "README mock content should be returned",
         );
+        assert(json.redactedSecrets === false, "README mock content should not redact empty values");
       },
     },
     {
@@ -230,6 +231,15 @@ export function notificationAndSessionApiCases(fixtures) {
           "seller inquiry note should echo saved note",
         );
         assert(json.sellerNoteUpdatedAt, "seller inquiry note should include updated timestamp");
+      },
+    },
+    {
+      path: `/api/admin/refunds/${fixtures.refundRequestId}/resolve`,
+      init: jsonRequest({ action: "review", adminNote: "증빙 검토를 시작합니다." }),
+      check: (json) => {
+        assert(json.mode === "mock", "refund review should use mock mode without Supabase");
+        assert(json.refundStatus === "REVIEWING", "review action should move refund to reviewing");
+        assert(json.notifications === null, "review action should not send resolved notifications");
       },
     },
     {

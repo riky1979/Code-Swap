@@ -48,6 +48,9 @@
 - 관리자 대시보드
 - 상품 검토
 - 환불 요청 검토
+- 정산 후보
+- 출시 운영 점검
+- 릴리스 준비 상태
 
 ## 4. 마켓 홈
 
@@ -758,7 +761,7 @@ MVP 기본 정책:
 - 알림 전달 상태
 - provider 오류
 
-현재 구현은 `/seller/inquiries`에서 `seller_inquiries`를 판매자 ID 기준으로 읽어 표시한다. `?status=OPEN|RESOLVED`로 문의 처리 상태를 필터링할 수 있다. 판매자는 `PATCH /api/seller/inquiries/{inquiryId}/status`로 `status`를 `OPEN` 또는 `RESOLVED`로 바꾸고, `PATCH /api/seller/inquiries/{inquiryId}/note`로 `seller_note`를 저장할 수 있다. 문의 처리 상태와 내부 메모는 알림 전달 상태와 별개이며, `SELLER_INQUIRY` outbox 재시도 결과는 `notification_status`에 동기화된다. Supabase 설정이 없으면 smoke test를 위해 mock 문의 내역과 mock 상태/메모 변경 응답으로 fallback한다.
+현재 구현은 `/seller/inquiries`에서 `seller_inquiries`를 판매자 ID 기준으로 읽어 표시한다. `?status=OPEN|RESOLVED`로 문의 처리 상태를 필터링할 수 있고, 상태 변경 이력과 2영업일 응답 SLA, SLA 초과 건수를 함께 보여준다. 판매자는 `PATCH /api/seller/inquiries/{inquiryId}/status`로 `status`를 `OPEN` 또는 `RESOLVED`로 바꾸고, `PATCH /api/seller/inquiries/{inquiryId}/note`로 `seller_note`를 저장할 수 있다. 문의 처리 상태와 내부 메모는 알림 전달 상태와 별개이며, `SELLER_INQUIRY` outbox 재시도 결과는 `notification_status`에 동기화된다. Supabase 설정이 없으면 smoke test를 위해 mock 문의 내역과 mock 상태/메모 변경 응답으로 fallback한다.
 
 ### 필요한 데이터
 
@@ -848,7 +851,7 @@ Supabase 설정이 있는 환경에서는 관리자 화면이 서버 세션 쿠�
 - 환불 반려
 - 추가 정보 요청
 
-현재 구현은 운영자가 환불 요청 목록을 보고 승인 또는 반려할 수 있다. `?status=` 쿼리로 `REQUESTED` 또는 `REVIEWING` 요청만 필터링할 수 있다. `?q=`는 상품명, 구매자, 판매자, 사유, 주문 ID를 검색하고, `?sort=oldest|newest|amount`는 요청일 또는 금액 기준 정렬을 적용한다. `?page=`는 현재 필터/정렬 결과를 페이지 단위로 나눈다. 승인 시 주문은 `REFUNDED`, 반려 시 `DELIVERED`로 갱신된다. 같은 결정의 재호출은 멱등 성공으로 반환한다. 처리 완료 후 구매자와 판매자에게 `REFUND_RESOLVED` mock 이메일 알림 객체를 만들고 운영자 목록을 새로고침한다.
+현재 구현은 운영자가 환불 요청 목록을 보고 검토 중 메모 저장, 승인, 반려를 할 수 있다. `?status=` 쿼리로 `REQUESTED` 또는 `REVIEWING` 요청만 필터링할 수 있고, 요청별 상태 변경 이력, 1차 확인/결정 SLA, SLA 초과 건수를 함께 보여준다. `?q=`는 상품명, 구매자, 판매자, 사유, 주문 ID를 검색하고, `?sort=oldest|newest|amount`는 요청일 또는 금액 기준 정렬을 적용한다. `?page=`는 현재 필터/정렬 결과를 페이지 단위로 나눈다. 승인 시 주문은 `REFUNDED`, 반려 시 `DELIVERED`로 갱신된다. 같은 결정의 재호출은 멱등 성공으로 반환한다. 처리 완료 후 구매자와 판매자에게 `REFUND_RESOLVED` mock 이메일 알림 객체를 만들고 운영자 목록을 새로고침한다.
 
 ### 필요한 데이터
 
@@ -856,7 +859,104 @@ Supabase 설정이 있는 환경에서는 관리자 화면이 서버 세션 쿠�
 - `Listing`
 - 환불 요청 데이터
 
-## 22. 알림 Outbox
+## 22. 정산 후보
+
+### 화면 목적
+
+운영자가 월 2회 수동 정산표를 만들기 전에 정산 가능 주문과 보류 주문을 확인하게 한다.
+
+### 표시 항목
+
+- 정산 가능 주문 수
+- 보류 주문 수
+- 지급 예정액
+- 다음 정산일
+- 주문 ID, 판매자, 상품명
+- D+7 정산 가능일
+- 환불 상태와 보류 사유
+
+### 주요 행동
+
+- 정산 가능/보류 상태 필터
+- 컷오프 날짜 변경
+- 정산 후보 정렬
+
+현재 구현은 `/admin/settlements`에서 관리자 세션 기준으로 `orders`와 열린 `refund_requests`를 조회하고, `DELIVERED`, D+7 경과, 열린 환불 없음 기준을 만족하는 주문을 `PENDING` 정산 후보로 표시한다. 환불 요청, 환불 완료, 결제 취소, 자료 제공 전, D+7 미경과 주문은 `HELD`와 보류 사유를 표시한다. 자동 지급이나 정산 완료 기록은 만들지 않으며, 첫 4주 동안 중복 포함 방지는 운영 스프레드시트에서 관리한다.
+
+### 필요한 데이터
+
+- `Order`
+- `Listing`
+- `UserProfile`
+- `RefundRequest`
+
+## 23. 출시 운영 점검
+
+### 화면 목적
+
+운영자가 유료 베타 공개 후 첫 24시간 점검과 첫 4주 KPI를 수동으로라도 추적하게 한다.
+
+### 표시 항목
+
+- ACTIVE 상품 수
+- 주문 수
+- 열린 환불 수
+- 알림 재시도 수
+- 출시 후 24시간 점검 항목
+- 4주 KPI 목표, 현재값, 집계 방식
+
+### 주요 행동
+
+- 환불 큐 확인
+- 알림 Outbox 확인
+- 정산 후보 확인
+- 수동 집계가 필요한 KPI 식별
+
+현재 구현은 `/admin/launch`에서 관리자 세션 기준으로 ACTIVE 상품, 주문, 열린 환불, 리뷰, 알림 재시도 현황을 모아 출시 운영 스냅샷을 보여준다. 판매자 신청 수, 판매자 승인율, 판매자 문의 2영업일 응답률처럼 현재 DB만으로 확정하기 어려운 항목은 수동 집계로 표시한다. 별도 analytics event table은 첫 4주 이후 도입 후보로 남긴다.
+
+### 필요한 데이터
+
+- `Listing`
+- `Order`
+- `RefundRequest`
+- `ListingReview`
+- `NotificationEvent`
+- 외부 판매자 신청 폼
+
+## 24. 릴리스 준비 상태
+
+### 화면 목적
+
+운영자가 유료 베타 공개 전 Go/No-Go 기준을 한 화면에서 확인하게 한다.
+
+### 표시 항목
+
+- 통과, 확인 필요, 수동 확인, 차단 항목 수
+- Go/No-Go 필수 검증
+- production 환경변수 설정 여부
+- 공급 준비 상태
+- 운영 큐 상태
+
+### 주요 행동
+
+- `npm run check:release` 결과 확인
+- Supabase production smoke 기록 확인
+- TossPayments 실결제 리허설 기록 확인
+- production env 누락 여부 확인
+- 공급 목표와 운영 큐 상태 확인
+
+현재 구현은 `/admin/release`에서 관리자 세션 기준으로 릴리스 준비 상태를 보여준다. 환경변수는 실제 값을 노출하지 않고 설정 여부만 표시한다. 자동 확인이 어려운 항목은 수동 확인으로 남기며, 실검증 결과는 PR 또는 운영 기록에 남기는 것을 전제로 한다.
+
+### 필요한 데이터
+
+- `Listing`
+- `Order`
+- `RefundRequest`
+- `NotificationEvent`
+- production 환경변수 존재 여부
+- 운영 수동 검증 기록
+
+## 25. 알림 Outbox
 
 ### 화면 목적
 
@@ -880,7 +980,7 @@ Supabase 설정이 있는 환경에서는 관리자 화면이 서버 세션 쿠�
 
 - `NotificationEvent`
 
-## 23. 리뷰
+## 26. 리뷰
 
 ### 화면 목적
 
@@ -904,7 +1004,7 @@ Supabase 설정이 있는 환경에서는 관리자 화면이 서버 세션 쿠�
 - `Listing`
 - `UserProfile`
 
-## 24. MVP 우선순위
+## 27. MVP 우선순위
 
 ### 1차 구현 화면
 
@@ -934,17 +1034,21 @@ Supabase 설정이 있는 환경에서는 관리자 화면이 서버 세션 쿠�
 - 리뷰: 공개 상품 상세 표시와 구매자 작성/수정 흐름 구현 완료
 - 판매 내역 상세: `/seller/sales` 기본 구현 완료
 
-## 25. 주요 미확정 사항
+## 28. MVP 확정 정책
 
-설계 단계에서 확정해야 할 항목이다.
+- ZIP 파일 기본 최대 용량은 50MiB이며 `CODESWAP_UPLOAD_MAX_BYTES`로 조정한다.
+- GitHub 링크는 운영자 검토 참고용으로만 저장하고 구매자에게 노출하지 않는다.
+- 판매자 문의는 MVP에 포함한다. 문의 접수 폼, `/seller/inquiries`, 알림 outbox 재시도를 기본 흐름으로 둔다.
+- 파일 저장소는 Supabase Storage를 사용한다.
+- 운영자가 직접 등록하거나 seed로 준비한 공식 상품은 검토 없이 `ACTIVE`로 열 수 있다. 일반 판매자 상품은 운영자 검토를 거친다.
 
-- ZIP 파일 최대 용량
-- GitHub 링크를 구매 후에도 보여줄지
-- 판매자 문의를 MVP에 포함할지, 이메일 안내로 대체할지
-- 파일 저장소를 NCP Object Storage로 할지 Supabase Storage로 할지
-- 운영자가 직접 등록한 시드 상품은 검토 없이 바로 `ACTIVE`로 열지 정해야 한다.
+### 후속 후보
 
-## 26. 관련 문서
+- 구매 후 GitHub 링크 공개 또는 private repo 초대
+- 환불 승인 후 재다운로드 제한 정책
+- 무료 상품 self-serve 배포 화면
+
+## 29. 관련 문서
 
 - [기본 기획 문서](./PRODUCT_PLAN.md)
 - [MVP 데이터 모델 상세 설계](./DATA_MODEL.md)

@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { resolveRequestUserId } from "@/lib/auth/request";
+import {
+  canUseRuntimeMockFallback,
+  getProductionConfigError,
+} from "@/lib/runtime-guards";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 type ReviewRequestBody = {
@@ -47,6 +51,18 @@ export async function POST(request: Request) {
   const buyerId = supabase ? await resolveBuyerId(request, supabase) : null;
 
   if (!supabase || !buyerId) {
+    if (!canUseRuntimeMockFallback()) {
+      return NextResponse.json(
+        !supabase
+          ? getProductionConfigError("review_save", [
+              "NEXT_PUBLIC_SUPABASE_URL",
+              "SUPABASE_SERVICE_ROLE_KEY",
+            ])
+          : { error: "BUYER_REQUIRED" },
+        { status: !supabase ? 500 : 401 },
+      );
+    }
+
     return NextResponse.json({
       mode: "mock",
       reviewId: crypto.randomUUID(),
@@ -200,6 +216,6 @@ async function resolveBuyerId(
   supabase: NonNullable<ReturnType<typeof createSupabaseAdminClient>>,
 ) {
   return (await resolveRequestUserId(request, supabase)) ??
-    process.env.CODESWAP_DEV_BUYER_ID ??
+    (canUseRuntimeMockFallback() ? process.env.CODESWAP_DEV_BUYER_ID : null) ??
     null;
 }

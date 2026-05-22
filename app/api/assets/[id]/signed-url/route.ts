@@ -6,6 +6,10 @@ import {
   resolveAssetUserId,
   touchLibraryAccessedAt,
 } from "@/lib/asset-access";
+import {
+  canUseRuntimeMockFallback,
+  getProductionConfigError,
+} from "@/lib/runtime-guards";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 type SignedUrlRouteProps = {
@@ -27,6 +31,16 @@ export async function GET(request: Request, { params }: SignedUrlRouteProps) {
   const expiresIn = getSignedUrlExpiresIn();
 
   if (!supabase) {
+    if (!canUseRuntimeMockFallback()) {
+      return NextResponse.json(
+        getProductionConfigError("asset_signed_url", [
+          "NEXT_PUBLIC_SUPABASE_URL",
+          "SUPABASE_SERVICE_ROLE_KEY",
+        ]),
+        { status: 500 },
+      );
+    }
+
     return NextResponse.json({
       mode: "mock",
       assetId: id,

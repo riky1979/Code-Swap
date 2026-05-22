@@ -32,7 +32,9 @@ npm run check
 - `npm run ci:verify`: GitHub Actions job 이름, trigger, branch protection 문서 명세 검증
 - `npm run typecheck`: TypeScript 타입 검증
 - `npm run build`: Next.js 프로덕션 빌드
-- `npm run smoke`: Supabase/Toss/Resend 환경변수를 비운 mock/fallback HTTP smoke
+- `npm run smoke`: Supabase/Toss/Resend 환경변수를 비우고 `CODESWAP_DEPLOY_ENV`를 설정하지 않은 mock/fallback HTTP smoke
+
+`npm run smoke`는 빌드 산출물을 `next start`로 띄운 뒤 HTTP 케이스를 검증한다. 서버 준비 대기 기본값은 60초이며 느린 로컬/CI 환경에서는 `CODESWAP_SMOKE_READY_TIMEOUT_MS`로 조정할 수 있다.
 
 성공 기준:
 
@@ -190,7 +192,7 @@ JSON
 npm run ci:branch-protection
 ```
 
-검증 기본 대상도 `riky1979/Code-Swap` 저장소의 `main` 브랜치다. 다른 fork나 브랜치를 확인할 때는 적용 명령과 같은 환경변수로 바꾼다.
+검증 기본 대상도 `riky1979/Code-Swap` 저장소의 `main` 브랜치다. 2026-05-20 기준 해당 대상은 인증된 `gh` 환경에서 적용과 검증이 완료되었다. 다른 fork나 브랜치를 확인할 때는 적용 명령과 같은 환경변수로 바꾼다.
 
 주의:
 

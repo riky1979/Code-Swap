@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { sendEmailNotification } from "@/lib/notifications";
 import { resolveRequestUserId } from "@/lib/auth/request";
+import {
+  canUseRuntimeMockFallback,
+  getMissingProductionEnv,
+  getProductionConfigError,
+} from "@/lib/runtime-guards";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 type PaymentConfirmBody = {
@@ -16,6 +21,7 @@ type OrderForPayment = {
   amount_krw: number;
   payment_key: string | null;
   payment_status: string;
+  provider_payload: Record<string, unknown> | null;
 };
 
 type TossConfirmResult = {
@@ -66,6 +72,15 @@ export async function POST(request: Request) {
   const secretKey = process.env.TOSS_SECRET_KEY;
 
   if (!secretKey) {
+    const missingEnv = getMissingProductionEnv(["TOSS_SECRET_KEY"]);
+
+    if (missingEnv.length > 0) {
+      return NextResponse.json(
+        getProductionConfigError("payment_confirm", missingEnv),
+        { status: 500 },
+      );
+    }
+
     const notification = await sendEmailNotification({
       type: "ORDER_DELIVERED",
       to: "buyer@example.com",
@@ -84,6 +99,28 @@ export async function POST(request: Request) {
       status: "DONE",
       approvedAt: new Date().toISOString(),
       notification,
+    });
+  }
+
+  const existingPersistenceResult = await persistPreviouslyApprovedOrder(request, {
+    paymentKey,
+    orderId,
+    amount,
+  });
+
+  if (existingPersistenceResult) {
+    if (existingPersistenceResult.error) {
+      return NextResponse.json(existingPersistenceResult, {
+        status: existingPersistenceResult.status,
+      });
+    }
+
+    return NextResponse.json({
+      status: "DONE",
+      paymentKey,
+      orderId,
+      amount,
+      orderPersistence: existingPersistenceResult,
     });
   }
 
@@ -132,6 +169,64 @@ export async function POST(request: Request) {
   });
 }
 
+async function persistPreviouslyApprovedOrder(
+  request: Request,
+  payment: {
+    paymentKey: string;
+    orderId: string;
+    amount: number;
+  },
+) {
+  const supabase = createSupabaseAdminClient();
+
+  if (!supabase) {
+    return null;
+  }
+
+  const { data, error } = await supabase
+    .from("orders")
+    .select("amount_krw, payment_key, payment_status")
+    .eq("provider_order_id", payment.orderId)
+    .maybeSingle();
+
+  if (error || !data) {
+    return null;
+  }
+
+  const order = data as {
+    amount_krw: number;
+    payment_key: string | null;
+    payment_status: string;
+  };
+
+  if (!["PAID", "DELIVERED"].includes(order.payment_status)) {
+    return null;
+  }
+
+  if (order.amount_krw !== payment.amount) {
+    return {
+      error: "AMOUNT_MISMATCH",
+      status: 409,
+    };
+  }
+
+  if (order.payment_key && order.payment_key !== payment.paymentKey) {
+    return {
+      error: "PAYMENT_KEY_MISMATCH",
+      status: 409,
+    };
+  }
+
+  return persistDeliveredOrder(request, {
+    ...payment,
+    tossResult: {
+      status: "DONE",
+      paymentKey: payment.paymentKey,
+      orderId: payment.orderId,
+    },
+  });
+}
+
 async function persistDeliveredOrder(
   request: Request,
   payment: {
@@ -144,6 +239,16 @@ async function persistDeliveredOrder(
   const supabase = createSupabaseAdminClient();
 
   if (!supabase) {
+    if (!canUseRuntimeMockFallback()) {
+      return {
+        ...getProductionConfigError("payment_persistence", [
+          "NEXT_PUBLIC_SUPABASE_URL",
+          "SUPABASE_SERVICE_ROLE_KEY",
+        ]),
+        status: 500,
+      };
+    }
+
     return {
       mode: "no_supabase",
       persisted: false,
@@ -153,7 +258,7 @@ async function persistDeliveredOrder(
 
   const { data: order, error: orderError } = await supabase
     .from("orders")
-    .select("id, listing_id, buyer_id, amount_krw, payment_key, payment_status")
+    .select("id, listing_id, buyer_id, amount_krw, payment_key, payment_status, provider_payload")
     .eq("provider_order_id", payment.orderId)
     .maybeSingle();
 
@@ -208,7 +313,7 @@ async function persistDeliveredOrder(
     };
   }
 
-  if (orderRow.payment_status !== "PENDING") {
+  if (!["PENDING", "PAID"].includes(orderRow.payment_status)) {
     return {
       error: "ORDER_NOT_CONFIRMABLE",
       orderStatus: orderRow.payment_status,
@@ -217,23 +322,26 @@ async function persistDeliveredOrder(
   }
 
   const deliveredAt = new Date().toISOString();
-  const { error: updateError } = await supabase
-    .from("orders")
-    .update({
-      payment_key: payment.paymentKey,
-      payment_method: payment.tossResult.method ?? null,
-      payment_status: "DELIVERED",
-      paid_at: payment.tossResult.approvedAt ?? deliveredAt,
-      delivered_at: deliveredAt,
-      provider_payload: sanitizeProviderPayload(payment.tossResult),
-    })
-    .eq("id", orderRow.id);
+  const paymentPayload = sanitizeProviderPayload(payment.tossResult);
 
-  if (updateError) {
-    return {
-      error: updateError.message,
-      status: 500,
-    };
+  if (orderRow.payment_status === "PENDING") {
+    const { error: updateError } = await supabase
+      .from("orders")
+      .update({
+        payment_key: payment.paymentKey,
+        payment_method: payment.tossResult.method ?? null,
+        payment_status: "PAID",
+        paid_at: payment.tossResult.approvedAt ?? deliveredAt,
+        provider_payload: paymentPayload,
+      })
+      .eq("id", orderRow.id);
+
+    if (updateError) {
+      return {
+        error: updateError.message,
+        status: 500,
+      };
+    }
   }
 
   const { error: libraryError } = await supabase.from("library_items").upsert(
@@ -247,8 +355,40 @@ async function persistDeliveredOrder(
   );
 
   if (libraryError) {
+    await markLibraryGrantFailure({
+      supabase,
+      order: orderRow,
+      paymentPayload,
+      errorMessage: libraryError.message,
+    });
+
     return {
-      error: libraryError.message,
+      error: "LIBRARY_ACCESS_GRANT_FAILED",
+      message:
+        "결제는 승인됐지만 구매 자료 권한 생성에 실패했습니다. 운영자 확인이 필요합니다.",
+      orderStatus: "PAID",
+      requiresManualIntervention: true,
+      status: 500,
+    };
+  }
+
+  const deliveryResult = await supabase
+    .from("orders")
+    .update({
+      payment_status: "DELIVERED",
+      delivered_at: deliveredAt,
+      provider_payload: createDeliverySuccessPayload(
+        orderRow.provider_payload ?? paymentPayload,
+        deliveredAt,
+      ),
+    })
+    .eq("id", orderRow.id);
+
+  if (deliveryResult.error) {
+    return {
+      error: deliveryResult.error.message,
+      orderStatus: "PAID",
+      requiresManualIntervention: true,
       status: 500,
     };
   }
@@ -261,6 +401,56 @@ async function persistDeliveredOrder(
     orderStatus: "DELIVERED",
     notification,
     status: 200,
+  };
+}
+
+async function markLibraryGrantFailure({
+  supabase,
+  order,
+  paymentPayload,
+  errorMessage,
+}: {
+  supabase: NonNullable<ReturnType<typeof createSupabaseAdminClient>>;
+  order: OrderForPayment;
+  paymentPayload: ReturnType<typeof sanitizeProviderPayload>;
+  errorMessage: string;
+}) {
+  const failedAt = new Date().toISOString();
+  const providerPayload = {
+    ...(order.provider_payload ?? paymentPayload),
+    libraryAccessError: {
+      message: errorMessage,
+      failedAt,
+    },
+  };
+
+  console.error("[codeswap:library-access-grant-failed]", {
+    orderId: order.id,
+    listingId: order.listing_id,
+    buyerId: order.buyer_id,
+    error: errorMessage,
+  });
+
+  await supabase
+    .from("orders")
+    .update({
+      payment_status: "PAID",
+      provider_payload: providerPayload,
+    })
+    .eq("id", order.id);
+}
+
+function createDeliverySuccessPayload(
+  providerPayload: Record<string, unknown>,
+  deliveredAt: string,
+) {
+  const { libraryAccessError, ...rest } = providerPayload;
+
+  void libraryAccessError;
+
+  return {
+    ...rest,
+    libraryAccessGrantedAt: deliveredAt,
   };
 }
 
@@ -300,7 +490,7 @@ async function resolveBuyerId(
   supabase: NonNullable<ReturnType<typeof createSupabaseAdminClient>>,
 ) {
   return (await resolveRequestUserId(request, supabase)) ??
-    process.env.CODESWAP_DEV_BUYER_ID ??
+    (canUseRuntimeMockFallback() ? process.env.CODESWAP_DEV_BUYER_ID : null) ??
     null;
 }
 

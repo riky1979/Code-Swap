@@ -153,6 +153,10 @@ export function RefundRequestForm({ orderId }: RefundRequestFormProps) {
           disabled={isSubmitted}
           placeholder="예: README의 설치 순서대로 진행했지만 결제 승인 API에서 500 오류가 발생합니다. 실행 환경과 오류 로그를 함께 적어주세요."
         />
+        <small>
+          24시간 이후 요청은 설명 불일치, 필수 파일 누락, 자료 접근 장애, 권리 문제처럼
+          중대 예외 사유와 증빙을 함께 적어주세요.
+        </small>
       </label>
       <label className="field">
         <span>증빙 첨부</span>

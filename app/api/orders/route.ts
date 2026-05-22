@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { resolveRequestUserId } from "@/lib/auth/request";
+import {
+  canUseRuntimeMockFallback,
+  getProductionConfigError,
+} from "@/lib/runtime-guards";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 type CreateOrderBody = {
@@ -46,6 +50,16 @@ export async function POST(request: Request) {
   const supabase = createSupabaseAdminClient();
 
   if (!supabase) {
+    if (!canUseRuntimeMockFallback()) {
+      return NextResponse.json(
+        getProductionConfigError("order_create", [
+          "NEXT_PUBLIC_SUPABASE_URL",
+          "SUPABASE_SERVICE_ROLE_KEY",
+        ]),
+        { status: 500 },
+      );
+    }
+
     return NextResponse.json({
       mode: "mock",
       orderId: providerOrderId,
@@ -117,6 +131,6 @@ async function resolveBuyerId(
   supabase: NonNullable<ReturnType<typeof createSupabaseAdminClient>>,
 ) {
   return (await resolveRequestUserId(request, supabase)) ??
-    process.env.CODESWAP_DEV_BUYER_ID ??
+    (canUseRuntimeMockFallback() ? process.env.CODESWAP_DEV_BUYER_ID : null) ??
     null;
 }

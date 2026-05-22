@@ -3,8 +3,12 @@ import { spawn } from "node:child_process";
 
 export function startSmokeServer({ port, env }) {
   const baseUrl = `http://127.0.0.1:${port}`;
-  const nextCommand = process.platform === "win32" ? "npx.cmd" : "npx";
-  const server = spawn(nextCommand, ["next", "start", "-p", String(port)], {
+  const nextCliPath = "node_modules/next/dist/bin/next";
+  const readyTimeoutMs = getPositiveInteger(
+    process.env.CODESWAP_SMOKE_READY_TIMEOUT_MS,
+    60000,
+  );
+  const server = spawn(process.execPath, [nextCliPath, "start", "-p", String(port)], {
     env,
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -24,7 +28,7 @@ export function startSmokeServer({ port, env }) {
       const startedAt = Date.now();
       let lastError;
 
-      while (Date.now() - startedAt < 20000) {
+      while (Date.now() - startedAt < readyTimeoutMs) {
         if (server.exitCode !== null) {
           throw new Error(`next start exited early.\n${output}`);
         }
@@ -42,12 +46,20 @@ export function startSmokeServer({ port, env }) {
         await delay(250);
       }
 
-      throw new Error(`Timed out waiting for ${baseUrl}: ${lastError?.message ?? "unknown error"}`);
+      throw new Error(
+        `Timed out waiting ${readyTimeoutMs}ms for ${baseUrl}: ${lastError?.message ?? "unknown error"}\n${output}`,
+      );
     },
     stop() {
       server.kill("SIGTERM");
     },
   };
+}
+
+function getPositiveInteger(value, fallback) {
+  const parsed = Number(value);
+
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
 export function createSmokeAssertions(baseUrl) {

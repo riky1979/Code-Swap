@@ -281,11 +281,17 @@ export default async function ListingPage({ params }: ListingPageProps) {
           <section>
             <h2>구매 권리</h2>
             <p>{listing.licenseSummary}</p>
+            <Link className="policy-text-link" href="/license">
+              표준 라이선스 보기
+            </Link>
           </section>
 
           <section>
             <h2>환불 정책</h2>
             <p>{listing.refundPolicy}</p>
+            <Link className="policy-text-link" href="/refund-policy">
+              환불 정책 보기
+            </Link>
           </section>
 
           <section>

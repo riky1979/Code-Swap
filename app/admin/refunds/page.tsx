@@ -1,7 +1,9 @@
 import {
+  AlertTriangle,
   ArrowLeft,
   Banknote,
   Clock3,
+  History,
   LifeBuoy,
   ReceiptText,
   Search,
@@ -14,11 +16,13 @@ import { AdminRefundActions } from "./AdminRefundActions";
 import { EvidenceDownloadButton } from "./EvidenceDownloadButton";
 import { requireAdminAccess } from "@/lib/auth/server";
 import {
+  AdminRefundRequest,
   AdminRefundSortOrder,
   AdminRefundStatusFilter,
   getAdminRefundRequests,
   getAdminRefundSummary,
 } from "@/lib/admin-refund-queries";
+import { getRefundOperationalSla, type OperationalSlaStatus } from "@/lib/operations-sla";
 import { paginateItems, parsePageNumber } from "@/lib/pagination";
 import { buildHref } from "@/lib/url-query";
 
@@ -57,6 +61,14 @@ const sortOptions = [
   ["amount", "금액 높은순"],
 ] satisfies [AdminRefundSortOrder, string][];
 
+const refundStatusLabel: Record<AdminRefundRequest["status"], string> = {
+  REQUESTED: "요청",
+  REVIEWING: "검토 중",
+  APPROVED: "승인",
+  REJECTED: "반려",
+  REFUNDED: "환불 완료",
+};
+
 export default async function AdminRefundsPage({ searchParams }: AdminRefundsPageProps) {
   const { page, q, sort, status } = await searchParams;
   const pageNumber = parsePageNumber(page);
@@ -69,7 +81,8 @@ export default async function AdminRefundsPage({ searchParams }: AdminRefundsPag
     searchQuery,
     sortOrder,
   });
-  const summary = getAdminRefundSummary(refunds);
+  const now = new Date();
+  const summary = getAdminRefundSummary(refunds, now);
   const refundPage = paginateItems(refunds, pageNumber, pageSize);
   const hasActiveFilters = statusFilter !== "ALL" || searchQuery.length > 0;
   const activeListFilters = [
@@ -112,6 +125,11 @@ export default async function AdminRefundsPage({ searchParams }: AdminRefundsPag
           <Banknote size={20} />
           <p>대상 금액</p>
           <strong>{priceFormatter.format(summary.totalAmountKrw)}원</strong>
+        </article>
+        <article>
+          <AlertTriangle size={20} />
+          <p>SLA 초과</p>
+          <strong>{summary.slaOverdueCount}건</strong>
         </article>
       </section>
 
@@ -164,61 +182,95 @@ export default async function AdminRefundsPage({ searchParams }: AdminRefundsPag
       <ListStateSummary activeFilters={activeListFilters} page={refundPage} />
 
       <section className="review-queue">
-        {refundPage.items.map((refund) => (
-          <article className="review-card" key={refund.id}>
-            <div className="review-card-main">
-              <div>
-                <p className="listing-type">{refund.status}</p>
-                <h2>{refund.listingTitle}</h2>
-                <p>{refund.description}</p>
-              </div>
-              <dl className="review-meta">
-                <div>
-                  <dt>구매자</dt>
-                  <dd>{refund.buyerName}</dd>
-                </div>
-                <div>
-                  <dt>판매자</dt>
-                  <dd>{refund.sellerName}</dd>
-                </div>
-                <div>
-                  <dt>요청일</dt>
-                  <dd>{dateFormatter.format(new Date(refund.requestedAt))}</dd>
-                </div>
-              </dl>
-              <div className="review-check-grid">
-                <span className="review-check missing">{refund.reasonCode}</span>
-                <span className="review-check ok">{priceFormatter.format(refund.amountKrw)}원</span>
-                <span className="review-check ok">주문 {refund.orderId}</span>
-                <span className={refund.evidenceAsset ? "review-check ok" : "review-check missing"}>
-                  증빙 {refund.evidenceAsset ? "첨부" : "없음"}
-                </span>
-              </div>
-            </div>
+        {refundPage.items.map((refund) => {
+          const sla = getRefundOperationalSla(refund.status, refund.requestedAt, now);
 
-            <aside className="review-side">
-              <div className="review-score">
-                <ReceiptText size={20} />
-                <span>환불 요청</span>
-                <strong>{refund.status}</strong>
+          return (
+            <article className="review-card" key={refund.id}>
+              <div className="review-card-main">
+                <div>
+                  <p className="listing-type">{refund.status}</p>
+                  <h2>{refund.listingTitle}</h2>
+                  <p>{refund.description}</p>
+                </div>
+                <dl className="review-meta">
+                  <div>
+                    <dt>구매자</dt>
+                    <dd>{refund.buyerName}</dd>
+                  </div>
+                  <div>
+                    <dt>판매자</dt>
+                    <dd>{refund.sellerName}</dd>
+                  </div>
+                  <div>
+                    <dt>요청일</dt>
+                    <dd>{dateFormatter.format(new Date(refund.requestedAt))}</dd>
+                  </div>
+                  <div>
+                    <dt>상태 변경 이력</dt>
+                    <dd>접수 → {refundStatusLabel[refund.status]}</dd>
+                  </div>
+                  <div>
+                    <dt>SLA 기준</dt>
+                    <dd>
+                      {sla.label} {sla.elapsedBusinessDays}/{sla.targetBusinessDays}영업일
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>운영자 메모</dt>
+                    <dd>{refund.adminNote ?? "미작성"}</dd>
+                  </div>
+                </dl>
+                <div className="review-check-grid">
+                  <span className="review-check missing">{refund.reasonCode}</span>
+                  <span className="review-check ok">
+                    {priceFormatter.format(refund.amountKrw)}원
+                  </span>
+                  <span className="review-check ok">주문 {refund.orderId}</span>
+                  <span
+                    className={refund.evidenceAsset ? "review-check ok" : "review-check missing"}
+                  >
+                    증빙 {refund.evidenceAsset ? "첨부" : "없음"}
+                  </span>
+                  <span className={slaClassName(sla)}>
+                    {sla.isOverdue ? "SLA 초과" : sla.isDueSoon ? "SLA 임박" : "SLA 정상"}
+                  </span>
+                </div>
               </div>
-              {refund.listingSlug ? (
-                <Link className="secondary-action" href={`/listings/${refund.listingSlug}`}>
-                  상품 상세 보기
-                </Link>
-              ) : null}
-              {refund.evidenceAsset ? (
+
+              <aside className="review-side">
                 <div className="review-score">
                   <ReceiptText size={20} />
-                  <span>증빙 파일</span>
-                  <strong>{refund.evidenceAsset.fileName}</strong>
-                  <EvidenceDownloadButton assetId={refund.evidenceAsset.id} />
+                  <span>환불 요청</span>
+                  <strong>{refundStatusLabel[refund.status]}</strong>
                 </div>
-              ) : null}
-              <AdminRefundActions refundRequestId={refund.id} />
-            </aside>
-          </article>
-        ))}
+                <div className="review-score">
+                  <History size={20} />
+                  <span>{sla.label}</span>
+                  <strong>{sla.elapsedBusinessDays}/{sla.targetBusinessDays}영업일</strong>
+                </div>
+                {refund.listingSlug ? (
+                  <Link className="secondary-action" href={`/listings/${refund.listingSlug}`}>
+                    상품 상세 보기
+                  </Link>
+                ) : null}
+                {refund.evidenceAsset ? (
+                  <div className="review-score">
+                    <ReceiptText size={20} />
+                    <span>증빙 파일</span>
+                    <strong>{refund.evidenceAsset.fileName}</strong>
+                    <EvidenceDownloadButton assetId={refund.evidenceAsset.id} />
+                  </div>
+                ) : null}
+                <AdminRefundActions
+                  currentStatus={refund.status}
+                  initialAdminNote={refund.adminNote ?? ""}
+                  refundRequestId={refund.id}
+                />
+              </aside>
+            </article>
+          );
+        })}
         <PaginationNav
           ariaLabel="환불 요청 페이지"
           getHref={(targetPage) =>
@@ -275,4 +327,16 @@ function getRefundsHref(
     sort: sortOrder !== "oldest" ? sortOrder : undefined,
     page: page > 1 ? page : undefined,
   });
+}
+
+function slaClassName(sla: OperationalSlaStatus) {
+  if (sla.isOverdue) {
+    return "review-check missing";
+  }
+
+  if (sla.isDueSoon) {
+    return "review-check pending";
+  }
+
+  return "review-check ok";
 }

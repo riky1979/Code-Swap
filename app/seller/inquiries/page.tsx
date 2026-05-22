@@ -1,4 +1,12 @@
-import { ArrowLeft, Inbox, Mail, MessageSquareText, PackageSearch } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Clock3,
+  Inbox,
+  Mail,
+  MessageSquareText,
+  PackageSearch,
+} from "lucide-react";
 import Link from "next/link";
 import { ListStateSummary } from "@/components/ListStateSummary";
 import { PaginationNav } from "@/components/PaginationNav";
@@ -9,6 +17,10 @@ import {
   getSellerInquirySummary,
   SellerInquiry,
 } from "@/lib/seller-listing-queries";
+import {
+  getSellerInquiryOperationalSla,
+  type OperationalSlaStatus,
+} from "@/lib/operations-sla";
 import { buildHref } from "@/lib/url-query";
 import { SellerInquiryNoteForm } from "./SellerInquiryNoteForm";
 import { SellerInquiryStatusButton } from "./SellerInquiryStatusButton";
@@ -54,7 +66,8 @@ export default async function SellerInquiriesPage({
   const statusFilter = parseInquiryStatusFilter(status);
   const seller = await requireSellerAccess("/seller/inquiries");
   const inquiries = await getSellerInquiries(seller.id);
-  const summary = getSellerInquirySummary(inquiries);
+  const now = new Date();
+  const summary = getSellerInquirySummary(inquiries, now);
   const filteredInquiries = filterSellerInquiries(inquiries, statusFilter);
   const inquiryPage = paginateItems(filteredInquiries, pageNumber, pageSize);
   const activeListFilters = [
@@ -77,7 +90,10 @@ export default async function SellerInquiriesPage({
       <section className="admin-heading">
         <p className="eyebrow">SELLER INQUIRIES</p>
         <h1>판매자 문의 내역</h1>
-        <p>상품 상세와 구매 자료 상세에서 접수된 판매자 문의를 확인합니다.</p>
+        <p>
+          상품 상세와 구매 자료 상세에서 접수된 판매자 문의를 확인합니다.
+          미처리 문의는 영업일 기준 2일 이내 응답을 권장합니다.
+        </p>
       </section>
 
       <section className="admin-stats" aria-label="Seller inquiry summary">
@@ -96,6 +112,28 @@ export default async function SellerInquiriesPage({
           <p>처리 완료</p>
           <strong>{summary.resolvedCount}건</strong>
         </article>
+        <article>
+          <Clock3 size={20} />
+          <p>응답 권장</p>
+          <strong>2영업일</strong>
+        </article>
+        <article>
+          <AlertTriangle size={20} />
+          <p>SLA 초과</p>
+          <strong>{summary.slaOverdueCount}건</strong>
+        </article>
+      </section>
+
+      <section className="admin-panel">
+        <div className="section-heading">
+          <Clock3 size={20} />
+          <h2>응답 기준</h2>
+        </div>
+        <p className="admin-empty">
+          미처리 문의는 영업일 기준 2일 이내에 답변하거나, 확인 중인 경우 내부 메모를
+          남겨 운영자가 진행 상황을 볼 수 있게 합니다. 환불 요청과 연결된 문의는
+          운영자 검토 전에 우선 확인해주세요.
+        </p>
       </section>
 
       <nav className="status-filter" aria-label="판매자 문의 상태 필터">
@@ -113,92 +151,114 @@ export default async function SellerInquiriesPage({
       <ListStateSummary activeFilters={activeListFilters} page={inquiryPage} />
 
       <section className="review-queue">
-        {inquiryPage.items.map((inquiry) => (
-          <article className="review-card" key={inquiry.id}>
-            <div className="review-card-main">
-              <div>
-                <p className="listing-type">{statusLabel[inquiry.notificationStatus]}</p>
-                <h2>{inquiry.listingTitle}</h2>
-                <p>{inquiry.message}</p>
-              </div>
-              <dl className="review-meta">
+        {inquiryPage.items.map((inquiry) => {
+          const sla = getSellerInquiryOperationalSla(
+            inquiry.inquiryStatus,
+            inquiry.createdAt,
+            now,
+          );
+
+          return (
+            <article className="review-card" key={inquiry.id}>
+              <div className="review-card-main">
                 <div>
-                  <dt>문의자 이메일</dt>
-                  <dd>{inquiry.contactEmail ?? "미기재"}</dd>
+                  <p className="listing-type">{statusLabel[inquiry.notificationStatus]}</p>
+                  <h2>{inquiry.listingTitle}</h2>
+                  <p>{inquiry.message}</p>
                 </div>
-                <div>
-                  <dt>주문 ID</dt>
-                  <dd>{inquiry.orderId ?? "구매 전 문의"}</dd>
+                <dl className="review-meta">
+                  <div>
+                    <dt>문의자 이메일</dt>
+                    <dd>{inquiry.contactEmail ?? "미기재"}</dd>
+                  </div>
+                  <div>
+                    <dt>주문 ID</dt>
+                    <dd>{inquiry.orderId ?? "구매 전 문의"}</dd>
+                  </div>
+                  <div>
+                    <dt>상품 ID</dt>
+                    <dd>{inquiry.listingId ?? "title fallback"}</dd>
+                  </div>
+                  <div>
+                    <dt>접수일</dt>
+                    <dd>{dateFormatter.format(new Date(inquiry.createdAt))}</dd>
+                  </div>
+                  <div>
+                    <dt>상태 변경 이력</dt>
+                    <dd>접수 → {inquiryStatusLabel[inquiry.inquiryStatus]}</dd>
+                  </div>
+                  <div>
+                    <dt>SLA 기준</dt>
+                    <dd>
+                      {sla.label} {sla.elapsedBusinessDays}/{sla.targetBusinessDays}영업일
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>판매자 메모</dt>
+                    <dd>{inquiry.sellerNote ?? "미작성"}</dd>
+                  </div>
+                </dl>
+                <div className="review-check-grid">
+                  <span className={inquiryStatusClassName(inquiry.inquiryStatus)}>
+                    {inquiryStatusLabel[inquiry.inquiryStatus]}
+                  </span>
+                  <span className={statusClassName(inquiry.notificationStatus)}>
+                    {inquiry.notificationStatus}
+                  </span>
+                  <span className="review-check ok">{inquiry.sellerName}</span>
+                  <span className={slaClassName(sla)}>
+                    {sla.isOverdue ? "SLA 초과" : sla.isDueSoon ? "SLA 임박" : "SLA 정상"}
+                  </span>
+                  {inquiry.providerError ? (
+                    <span className="review-check missing">provider 오류</span>
+                  ) : null}
                 </div>
-                <div>
-                  <dt>상품 ID</dt>
-                  <dd>{inquiry.listingId ?? "title fallback"}</dd>
-                </div>
-                <div>
-                  <dt>접수일</dt>
-                  <dd>{dateFormatter.format(new Date(inquiry.createdAt))}</dd>
-                </div>
-                <div>
-                  <dt>처리 상태</dt>
-                  <dd>{inquiryStatusLabel[inquiry.inquiryStatus]}</dd>
-                </div>
-                <div>
-                  <dt>판매자 메모</dt>
-                  <dd>{inquiry.sellerNote ?? "미작성"}</dd>
-                </div>
-              </dl>
-              <div className="review-check-grid">
-                <span className={inquiryStatusClassName(inquiry.inquiryStatus)}>
-                  {inquiryStatusLabel[inquiry.inquiryStatus]}
-                </span>
-                <span className={statusClassName(inquiry.notificationStatus)}>
-                  {inquiry.notificationStatus}
-                </span>
-                <span className="review-check ok">{inquiry.sellerName}</span>
                 {inquiry.providerError ? (
-                  <span className="review-check missing">provider 오류</span>
+                  <p className="payment-note error">{inquiry.providerError}</p>
                 ) : null}
               </div>
-              {inquiry.providerError ? (
-                <p className="payment-note error">{inquiry.providerError}</p>
-              ) : null}
-            </div>
 
-            <aside className="review-side">
-              <div className="review-score">
-                <Inbox size={20} />
-                <span>전달 상태</span>
-                <strong>{statusLabel[inquiry.notificationStatus]}</strong>
-              </div>
-              {inquiry.resolvedAt ? (
+              <aside className="review-side">
                 <div className="review-score">
-                  <MessageSquareText size={20} />
-                  <span>처리일</span>
-                  <strong>{dateFormatter.format(new Date(inquiry.resolvedAt))}</strong>
+                  <Inbox size={20} />
+                  <span>전달 상태</span>
+                  <strong>{statusLabel[inquiry.notificationStatus]}</strong>
                 </div>
-              ) : null}
-              {inquiry.sellerNoteUpdatedAt ? (
                 <div className="review-score">
-                  <MessageSquareText size={20} />
-                  <span>메모 수정일</span>
-                  <strong>{dateFormatter.format(new Date(inquiry.sellerNoteUpdatedAt))}</strong>
+                  <Clock3 size={20} />
+                  <span>{sla.label}</span>
+                  <strong>{sla.elapsedBusinessDays}/{sla.targetBusinessDays}영업일</strong>
                 </div>
-              ) : null}
-              <SellerInquiryNoteForm
-                inquiryId={inquiry.id}
-                initialNote={inquiry.sellerNote ?? ""}
-              />
-              <SellerInquiryStatusButton
-                inquiryId={inquiry.id}
-                status={inquiry.inquiryStatus}
-              />
-              <Link className="secondary-action" href="/seller">
-                상품 관리로 이동
-                <PackageSearch size={17} />
-              </Link>
-            </aside>
-          </article>
-        ))}
+                {inquiry.resolvedAt ? (
+                  <div className="review-score">
+                    <MessageSquareText size={20} />
+                    <span>처리일</span>
+                    <strong>{dateFormatter.format(new Date(inquiry.resolvedAt))}</strong>
+                  </div>
+                ) : null}
+                {inquiry.sellerNoteUpdatedAt ? (
+                  <div className="review-score">
+                    <MessageSquareText size={20} />
+                    <span>메모 수정일</span>
+                    <strong>{dateFormatter.format(new Date(inquiry.sellerNoteUpdatedAt))}</strong>
+                  </div>
+                ) : null}
+                <SellerInquiryNoteForm
+                  inquiryId={inquiry.id}
+                  initialNote={inquiry.sellerNote ?? ""}
+                />
+                <SellerInquiryStatusButton
+                  inquiryId={inquiry.id}
+                  status={inquiry.inquiryStatus}
+                />
+                <Link className="secondary-action" href="/seller">
+                  상품 관리로 이동
+                  <PackageSearch size={17} />
+                </Link>
+              </aside>
+            </article>
+          );
+        })}
         <PaginationNav
           ariaLabel="판매자 문의 페이지"
           getHref={(targetPage) => getSellerInquiriesHref(targetPage, statusFilter)}
@@ -245,6 +305,18 @@ function statusClassName(status: SellerInquiry["notificationStatus"]) {
   }
 
   return "review-check pending";
+}
+
+function slaClassName(sla: OperationalSlaStatus) {
+  if (sla.isOverdue) {
+    return "review-check missing";
+  }
+
+  if (sla.isDueSoon) {
+    return "review-check pending";
+  }
+
+  return "review-check ok";
 }
 
 function parseInquiryStatusFilter(status?: string): SellerInquiryStatusFilter {

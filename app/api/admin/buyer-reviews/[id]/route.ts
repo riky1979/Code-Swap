@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { resolveRequestAdminId } from "@/lib/auth/request";
+import {
+  canUseRuntimeMockFallback,
+  getProductionConfigError,
+} from "@/lib/runtime-guards";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 type AdminBuyerReviewRouteProps = {
@@ -20,6 +24,18 @@ export async function DELETE(request: Request, { params }: AdminBuyerReviewRoute
   const hiddenAt = new Date().toISOString();
 
   if (!supabase || !adminId) {
+    if (!canUseRuntimeMockFallback()) {
+      return NextResponse.json(
+        !supabase
+          ? getProductionConfigError("admin_buyer_review_hide", [
+              "NEXT_PUBLIC_SUPABASE_URL",
+              "SUPABASE_SERVICE_ROLE_KEY",
+            ])
+          : { error: "ADMIN_REQUIRED" },
+        { status: !supabase ? 500 : 401 },
+      );
+    }
+
     return NextResponse.json({
       mode: "mock",
       reviewId: id,
@@ -61,6 +77,6 @@ async function resolveAdminId(
   supabase: NonNullable<ReturnType<typeof createSupabaseAdminClient>>,
 ) {
   return (await resolveRequestAdminId(request, supabase)) ??
-    process.env.CODESWAP_DEV_ADMIN_ID ??
+    (canUseRuntimeMockFallback() ? process.env.CODESWAP_DEV_ADMIN_ID : null) ??
     null;
 }

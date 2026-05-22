@@ -1,4 +1,5 @@
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { isProductionDeployment } from "@/lib/runtime-guards";
 
 export type EmailNotification = {
   id: string;
@@ -57,6 +58,15 @@ export async function sendEmailNotification(
   options: SendEmailNotificationOptions = {},
 ): Promise<EmailNotification> {
   if (process.env.CODESWAP_EMAIL_PROVIDER !== "resend") {
+    if (isProductionDeployment()) {
+      return createQueuedProviderErrorNotification(
+        input,
+        input.to || "unknown@codeswap.local",
+        "EMAIL_PROVIDER_NOT_CONFIGURED",
+        options,
+      );
+    }
+
     return createMockEmailNotification(input);
   }
 
@@ -64,6 +74,15 @@ export async function sendEmailNotification(
   const from = process.env.CODESWAP_EMAIL_FROM;
 
   if (!apiKey || !from) {
+    if (isProductionDeployment()) {
+      return createQueuedProviderErrorNotification(
+        input,
+        input.to || "unknown@codeswap.local",
+        "RESEND_CONFIG_MISSING",
+        options,
+      );
+    }
+
     return createMockEmailNotification(input);
   }
 

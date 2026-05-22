@@ -1,6 +1,8 @@
 import {
   ArrowUpRight,
+  BarChart3,
   BellRing,
+  CircleDollarSign,
   ClipboardCheck,
   LifeBuoy,
   PackageSearch,
@@ -13,6 +15,10 @@ import {
 } from "@/lib/admin-notification-queries";
 import { getAdminRefundRequests, getAdminRefundSummary } from "@/lib/admin-refund-queries";
 import { getAdminReviewListings, getAdminReviewSummary } from "@/lib/admin-review-queries";
+import {
+  getAdminSettlementItems,
+  getAdminSettlementSummary,
+} from "@/lib/admin-settlement-queries";
 import { requireAdminAccess } from "@/lib/auth/server";
 
 export const metadata = {
@@ -27,9 +33,11 @@ export default async function AdminPage() {
   const listings = await getAdminReviewListings();
   const refunds = await getAdminRefundRequests();
   const notifications = await getAdminNotificationEvents();
+  const settlements = await getAdminSettlementItems({ cutoffDate: new Date() });
   const summary = getAdminReviewSummary(listings);
   const refundSummary = getAdminRefundSummary(refunds);
   const notificationSummary = getAdminNotificationSummary(notifications);
+  const settlementSummary = getAdminSettlementSummary(settlements);
 
   return (
     <main className="admin-shell">
@@ -40,6 +48,14 @@ export default async function AdminPage() {
         </Link>
         <Link className="secondary-action compact-action" href="/admin/notifications">
           알림 Outbox
+          <ArrowUpRight size={17} />
+        </Link>
+        <Link className="secondary-action compact-action" href="/admin/launch">
+          출시 점검
+          <ArrowUpRight size={17} />
+        </Link>
+        <Link className="secondary-action compact-action" href="/admin/release">
+          릴리스 준비
           <ArrowUpRight size={17} />
         </Link>
       </header>
@@ -70,6 +86,11 @@ export default async function AdminPage() {
           <BellRing size={20} />
           <p>알림 재시도</p>
           <strong>{notificationSummary.dueCount}건</strong>
+        </article>
+        <article>
+          <CircleDollarSign size={20} />
+          <p>정산 가능</p>
+          <strong>{settlementSummary.eligibleCount}건</strong>
         </article>
       </section>
 
@@ -141,6 +162,63 @@ export default async function AdminPage() {
           {notifications.length === 0 ? (
             <p className="admin-empty">재시도할 알림 이벤트가 없습니다.</p>
           ) : null}
+        </div>
+      </section>
+
+      <section className="admin-panel">
+        <div className="section-heading">
+          <CircleDollarSign size={20} />
+          <h2>수동 정산 후보</h2>
+        </div>
+        <div className="admin-queue-list">
+          {settlements.slice(0, 3).map((settlement) => (
+            <article key={settlement.orderId}>
+              <div>
+                <p className="listing-type">{settlement.payoutStatus}</p>
+                <h3>{settlement.listingTitle}</h3>
+                <span>{settlement.holdReasonLabel}</span>
+              </div>
+              <Link className="secondary-action compact-action" href="/admin/settlements">
+                확인
+                <ArrowUpRight size={17} />
+              </Link>
+            </article>
+          ))}
+          {settlements.length === 0 ? (
+            <p className="admin-empty">정산 후보 주문이 없습니다.</p>
+          ) : null}
+        </div>
+      </section>
+
+      <section className="admin-panel">
+        <div className="section-heading">
+          <BarChart3 size={20} />
+          <h2>출시 운영 점검</h2>
+        </div>
+        <p className="admin-empty">
+          유료 베타 공개 후 첫 24시간 점검표와 4주 KPI 수동 집계표를 확인합니다.
+        </p>
+        <div className="seller-dashboard-actions">
+          <Link className="secondary-action compact-action" href="/admin/launch">
+            출시 점검 열기
+            <ArrowUpRight size={17} />
+          </Link>
+        </div>
+      </section>
+
+      <section className="admin-panel">
+        <div className="section-heading">
+          <ClipboardCheck size={20} />
+          <h2>릴리스 준비 상태</h2>
+        </div>
+        <p className="admin-empty">
+          Go/No-Go 기준, production 환경, 공급 준비, 운영 큐 상태를 공개 전 확인합니다.
+        </p>
+        <div className="seller-dashboard-actions">
+          <Link className="secondary-action compact-action" href="/admin/release">
+            릴리스 준비 열기
+            <ArrowUpRight size={17} />
+          </Link>
         </div>
       </section>
     </main>

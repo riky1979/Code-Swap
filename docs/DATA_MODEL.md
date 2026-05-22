@@ -501,7 +501,7 @@ Order 상태와 메모만으로 시작할 수도 있지만, 환불 검토 화면
 
 현재 구현은 `POST /api/refunds/evidence`에서 Bearer 토큰 또는 `CODESWAP_DEV_BUYER_ID`로 구매자를 식별하고, `DELIVERED` 주문에 대해 선택 증빙 파일을 `SELLER_ONLY` asset으로 저장한다. `POST /api/refunds`는 같은 주문의 증빙 asset을 검증해 `evidence_asset_id`에 연결하고, 환불 요청 생성 후 주문 상태를 `REFUND_REQUESTED`로 변경한다. 같은 주문에 열린 환불 요청이 이미 있으면 새 row와 알림을 만들지 않고 기존 요청을 반환한다.
 
-운영자 처리는 `POST /api/admin/refunds/{refundRequestId}/resolve`에서 Bearer 토큰의 관리자 또는 `CODESWAP_DEV_ADMIN_ID`를 사용한다. 승인 시 환불 요청은 `APPROVED`, 주문은 `REFUNDED`가 되고, 반려 시 환불 요청은 `REJECTED`, 주문은 `DELIVERED`가 된다.
+운영자 처리는 `POST /api/admin/refunds/{refundRequestId}/resolve`에서 Bearer 토큰의 관리자 또는 `CODESWAP_DEV_ADMIN_ID`를 사용한다. `review` 액션은 환불 요청을 `REVIEWING`으로 바꾸고 `admin_note`를 저장하되 주문 상태와 결과 알림은 만들지 않는다. 승인 시 환불 요청은 `APPROVED`, 주문은 `REFUNDED`가 되고, 반려 시 환불 요청은 `REJECTED`, 주문은 `DELIVERED`가 된다.
 
 ## 6.11 listing_review_events
 
@@ -616,13 +616,13 @@ stateDiagram-v2
 ### 상태 규칙
 
 - `PENDING`: 결제 승인 전.
-- `PAID`: TossPayments 결제 승인 완료.
+- `PAID`: TossPayments 결제 승인 완료. `library_items` 생성 전 중간 상태이며, 접근 권한 생성이 실패하면 운영자가 식별해야 하는 상태다.
 - `DELIVERED`: 구매자 라이브러리 접근 권한 생성 완료.
 - `REFUND_REQUESTED`: 환불 요청 접수.
-- `REFUNDED`: 환불 완료 후 자료 접근 제한 여부는 정책으로 결정한다.
+- `REFUNDED`: 환불 완료. MVP에서는 감사와 분쟁 이력 보존을 위해 `library_items` 접근 기록은 유지한다.
 - `CANCELLED`: 결제 실패 또는 취소.
 
-MVP에서는 결제 성공 직후 `PAID`에서 `DELIVERED`로 자동 전환한다.
+MVP에서는 결제 성공 직후 `PAID`에서 `DELIVERED`로 자동 전환한다. 단, `library_items` 생성이나 `DELIVERED` 갱신이 실패하면 `PAID`에 남기고 `provider_payload.libraryAccessError` 또는 서버 로그로 운영자가 복구 대상을 식별한다.
 
 ## 8. 주요 화면별 데이터 매핑
 
@@ -645,7 +645,7 @@ MVP에서는 결제 성공 직후 `PAID`에서 `DELIVERED`로 자동 전환한�
 
 마켓 홈 현재 구현은 Supabase 설정이 있으면 `ACTIVE` 상품을 조회하고, Supabase 설정이 없거나 조회 실패 시 정적 샘플 상품으로 fallback한다. `?q=` 검색어, `?type=` 상품 유형, `?stack=` 기술 스택, `?sort=` 정렬, `?page=` 페이지 번호는 서버 렌더링 시 조회 결과 또는 fallback 목록에 적용한다.
 
-판매자 대시보드 현재 구현은 Supabase 설정이 있으면 서버 세션 쿠키에서 확인한 사용자 ID를 기준으로 `listings`, `listing_launch_checks`, `orders`를 조회한다. Supabase 설정이 없으면 개발용 판매자 ID 또는 정적 mock 상품으로 fallback한다. `?page=` 쿼리로 조회된 판매자 상품 목록을 화면에서 페이지 단위로 나누고, 요약 수치는 전체 목록 기준으로 계산한다. 같은 query layer가 `DRAFT`와 `NEEDS_CHANGES` 상품의 수정 prefill 데이터, 내 상품 상세 데이터, 판매 내역 데이터, 판매자 문의 내역 데이터를 제공하고, `revision_of_listing_id`로 원본 상품과 개정본 목록을 묶어 표시한다. `ACTIVE` 상품은 직접 수정하지 않고 후속 개정 초안/교체 승인 흐름에서 다룬다. 판매 내역은 `/seller/sales`에서 `orders.seller_id` 기준으로 조회하며 `?status=`, `?q=`, `?sort=`, `?page=`를 적용한다. 판매자 문의 내역은 `/seller/inquiries`에서 `seller_inquiries.seller_id` 기준으로 조회하고 `?status=OPEN|RESOLVED`로 문의 처리 상태를 필터링한다. 문의 처리 상태는 `status`, `resolved_at`, 내부 메모는 `seller_note`, `seller_note_updated_at`에 저장한다.
+판매자 대시보드 현재 구현은 Supabase 설정이 있으면 서버 세션 쿠키에서 확인한 사용자 ID를 기준으로 `listings`, `listing_launch_checks`, `orders`를 조회한다. Supabase 설정이 없으면 개발용 판매자 ID 또는 정적 mock 상품으로 fallback한다. `?page=` 쿼리로 조회된 판매자 상품 목록을 화면에서 페이지 단위로 나누고, 요약 수치는 전체 목록 기준으로 계산한다. 같은 query layer가 `DRAFT`와 `NEEDS_CHANGES` 상품의 수정 prefill 데이터, 내 상품 상세 데이터, 판매 내역 데이터, 판매자 문의 내역 데이터를 제공하고, `revision_of_listing_id`로 원본 상품과 개정본 목록을 묶어 표시한다. `ACTIVE` 상품은 직접 수정하지 않고 후속 개정 초안/교체 승인 흐름에서 다룬다. 판매 내역은 `/seller/sales`에서 `orders.seller_id` 기준으로 조회하며 `?status=`, `?q=`, `?sort=`, `?page=`를 적용한다. 판매자 문의 내역은 `/seller/inquiries`에서 `seller_inquiries.seller_id` 기준으로 조회하고 `?status=OPEN|RESOLVED`로 문의 처리 상태를 필터링한다. 문의 처리 상태는 `status`, `resolved_at`, 내부 메모는 `seller_note`, `seller_note_updated_at`에 저장하며, 화면은 `created_at` 기준 영업일 2일 응답 SLA와 초과 건수를 계산해 표시한다.
 
 구매자 라이브러리와 환불 요청 화면은 Supabase 설정이 있으면 서버 세션 쿠키에서 확인한 사용자 ID를 기준으로 `library_items`를 조회한다. Supabase 설정이 없으면 로컬 smoke test를 위해 개발용 구매자 ID 또는 정적 mock 구매 항목으로 fallback한다. 라이브러리 항목은 연결된 `orders.payment_status`와 `refund_requested_at`도 함께 읽어 결제 배송, 환불 요청, 환불 처리 후 상태를 표시한다. 라이브러리, 운영자 환불 요청, 알림 outbox 화면은 `?status=` 쿼리로 서버 쿼리 또는 fallback 목록을 필터링한다. 라이브러리와 운영자 환불 목록은 추가로 `?q=` 검색어와 `?sort=` 정렬 옵션을 서버 렌더링 시 적용한다. 구매자 라이브러리, 운영자 상품 검토, 운영자 환불 요청 목록은 `?page=`로 현재 결과를 페이지 단위로 나눈다.
 
@@ -680,9 +680,8 @@ MVP에서는 결제 성공 직후 `PAID`에서 `DELIVERED`로 자동 전환한�
 
 ## 10. 파일 저장 설계
 
-### 저장소 후보
+### MVP 확정 저장소
 
-- NCP Object Storage
 - Supabase Storage
 
 ### 버킷 또는 경로 구분
@@ -706,13 +705,19 @@ refunds/{order_id}/evidence/{asset_id}.png
 - 결제 완료 여부는 URL 발급 전에 서버에서 확인한다.
 - 파일명에는 사용자가 올린 원본명을 그대로 신뢰하지 않는다.
 
-현재 구현은 `GET /api/assets/{assetId}/signed-url`에서 Bearer 토큰 또는 `CODESWAP_DEV_BUYER_ID`로 사용자를 식별한다. `PUBLIC_SAMPLE`은 활성 상품이면 허용하고, `PURCHASED_ONLY`는 `library_items` 접근 권한이 있는 구매자 또는 판매자/관리자에게만 signed URL을 발급한다.
+현재 구현은 `GET /api/assets/{assetId}/signed-url`과 `GET /api/assets/{assetId}/content`에서 Supabase Bearer 토큰 또는 서버 세션 쿠키로 사용자를 식별한다. `PUBLIC_SAMPLE`은 활성 상품이면 허용하고, `PURCHASED_ONLY`는 `library_items` 접근 권한이 있는 구매자 또는 판매자/관리자에게만 signed URL을 발급한다. Supabase smoke는 private asset 비로그인 거부와 구매자, 판매자, 운영자 접근 허용 경로를 함께 확인한다.
 
 등록 파일 업로드는 `POST /api/listings/{listingId}/assets`에서 Bearer 토큰 또는 `CODESWAP_DEV_SELLER_ID`로 판매자를 식별한 뒤 `listing_assets`와 Storage 객체를 함께 생성한다.
 
 환불 증빙 업로드는 `POST /api/refunds/evidence`에서 구매자 주문 권한을 확인한 뒤 `listing-private` 버킷에 저장하고, `listing_assets.visibility = SELLER_ONLY`로 기록한다.
 
 텍스트 자료 본문은 `GET /api/assets/{assetId}/content`에서 같은 접근 권한을 확인한 뒤 반환한다. 기본 최대 본문 크기는 512KiB이며 `CODESWAP_TEXT_PREVIEW_MAX_BYTES`로 조정한다.
+
+## 10. 정산 후보 산출
+
+v1에서는 정산 전용 테이블을 만들지 않고 `orders`, `refund_requests`, `user_profiles`, `listings`에서 수동 정산표 후보를 산출한다.
+
+현재 구현은 `/admin/settlements`에서 관리자 세션을 확인한 뒤 `orders.payment_status = DELIVERED`, `delivered_at + 7 days <= settlement_cutoff`, 열린 `refund_requests` 없음 조건을 만족하는 주문을 정산 가능으로 표시한다. `REFUND_REQUESTED`, `REFUNDED`, `CANCELLED`, D+7 미경과, 자료 접근 부여 시각 없음 주문은 보류 사유와 함께 `HELD`로 표시한다. 플랫폼 수수료는 유료 베타 첫 3개월 0원으로 계산하고, 이전 정산표 포함 여부는 첫 4주 동안 운영 스프레드시트에서 중복 관리한다.
 
 ## 11. TossPayments 결제 데이터 흐름
 
@@ -725,13 +730,14 @@ refunds/{order_id}/evidence/{asset_id}.png
 7. `orders.payment_status`를 `DELIVERED`로 변경한다.
 8. 구매자를 구매 자료 상세 화면으로 보낸다.
 
-현재 구현은 TossPayments SDK 샌드박스 호출, `PENDING` 주문 생성, 승인 API 검증, `DELIVERED` 상태 변경, `library_items` 생성을 연결한다. 이미 `DELIVERED`인 주문 승인 재호출은 library row와 알림을 다시 만들지 않고 멱등 성공으로 반환한다. `TOSS_SECRET_KEY`가 없으면 승인 API는 저장 없이 목업 응답을 반환한다. 결제 완료 후에는 `ORDER_DELIVERED` mock 이메일 알림 객체를 API 응답과 서버 로그에 남긴다.
+현재 구현은 TossPayments SDK 샌드박스 호출, `PENDING` 주문 생성, 승인 API 검증, `PAID` 상태 기록, `library_items` 생성, `DELIVERED` 상태 변경을 연결한다. 이미 `DELIVERED`인 주문 승인 재호출은 library row와 알림을 다시 만들지 않고 멱등 성공으로 반환한다. 이미 `PAID`인 주문 승인 재호출은 TossPayments 재승인 호출 없이 라이브러리 권한 생성을 다시 시도한다. `library_items` 생성이 실패하면 주문을 `PAID`에 남기고 `provider_payload.libraryAccessError`와 `[codeswap:library-access-grant-failed]` 서버 로그를 남긴다. `TOSS_SECRET_KEY`가 없으면 로컬 개발과 smoke 환경에서만 승인 API가 저장 없이 목업 응답을 반환한다. `CODESWAP_DEPLOY_ENV=production` 또는 `VERCEL_ENV=production`인 배포 환경에서는 TossPayments secret, Supabase service role, 인증 세션이 없으면 공개 상품, 결제 생성/승인, 라이브러리, 판매자 관리, 구매 자료 접근 API가 mock fallback으로 진행되지 않는다. 구매 자료 본문 미리보기는 README, Setup Guide, `.env.example` 같은 텍스트 자료를 반환하되 secret-looking 환경변수 값은 `[REDACTED]`로 치환한다. 결제 완료 후에는 `ORDER_DELIVERED` 이메일 알림 객체를 API 응답과 서버 로그에 남긴다.
 
 ### 검증 규칙
 
 - TossPayments 승인 금액과 `orders.amount_krw`가 같아야 한다.
 - `provider_order_id`가 기존 주문과 일치해야 한다.
-- 이미 `PAID` 또는 `DELIVERED` 처리된 주문은 중복 처리하지 않는다.
+- 이미 `DELIVERED` 처리된 주문은 중복 처리하지 않는다.
+- 이미 `PAID` 처리됐지만 라이브러리 권한이 열리지 않은 주문은 권한 생성을 재시도한다.
 
 ## 12. MVP에서 의도적으로 제외하는 모델
 
@@ -767,19 +773,20 @@ MVP에서는 `orders`만 사용한다. v1.0 이후 아래 필드로 확장할 �
 
 MVP 1차에서는 이메일 안내 또는 간단 문의 링크로 대체할 수 있다. v0.2 이후 별도 메시지 모델을 추가한다.
 
-현재 구현은 `lib/seller-contact.ts`에서 `CODESWAP_SUPPORT_EMAIL` 기반 mailto 링크를 만들고, `POST /api/inquiries/seller`에서 `SELLER_INQUIRY` 이메일 알림을 생성한 뒤 `seller_inquiries`에 문의 본문과 처리 상태를 저장한다. 공개 상품 상세는 상품 ID, 상품명과 판매자명, 구매 자료 상세는 상품 ID, 상품명, 판매자명, 주문 ID를 포함한다. 판매자 내 상품 상세는 같은 이메일 채널을 최근 구매자 문의 안내로 표시하고, `/seller/inquiries`는 판매자 본인 `seller_inquiries`를 보여준다. `PATCH /api/seller/inquiries/{inquiryId}/status`와 `PATCH /api/seller/inquiries/{inquiryId}/note`는 판매자 소유 상품 문의인지 확인한 뒤 전용 테이블의 처리 상태 또는 내부 메모를 갱신한다. `POST /api/admin/notifications/retry`가 `SELLER_INQUIRY` outbox를 재시도하면 성공/실패/최대 실패 상태를 같은 ID의 `seller_inquiries`에 반영한다.
+현재 구현은 `lib/seller-contact.ts`에서 `CODESWAP_SUPPORT_EMAIL` 기반 mailto 링크를 만들고, `POST /api/inquiries/seller`에서 `SELLER_INQUIRY` 이메일 알림을 생성한 뒤 `seller_inquiries`에 문의 본문과 처리 상태를 저장한다. 공개 상품 상세는 상품 ID, 상품명과 판매자명, 구매 자료 상세는 상품 ID, 상품명, 판매자명, 주문 ID를 포함한다. 판매자 내 상품 상세는 같은 이메일 채널을 최근 구매자 문의 안내로 표시하고, `/seller/inquiries`는 판매자 본인 `seller_inquiries`와 상태 변경 이력, 2영업일 응답 SLA를 보여준다. `PATCH /api/seller/inquiries/{inquiryId}/status`와 `PATCH /api/seller/inquiries/{inquiryId}/note`는 판매자 소유 상품 문의인지 확인한 뒤 전용 테이블의 처리 상태 또는 내부 메모를 갱신한다. `POST /api/admin/notifications/retry`가 `SELLER_INQUIRY` outbox를 재시도하면 성공/실패/최대 실패 상태를 같은 ID의 `seller_inquiries`에 반영한다.
 
-현재 구현의 이메일 알림은 `lib/notifications.ts`에서 처리한다. 기본값은 mock 객체를 API 응답과 서버 로그에 남기는 방식이다. `CODESWAP_EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `CODESWAP_EMAIL_FROM`을 설정하면 Resend REST API로 실제 발송을 시도하고 provider message id 또는 provider error를 응답에 포함한다.
+현재 구현의 이메일 알림은 `lib/notifications.ts`에서 처리한다. 기본값은 mock 객체를 API 응답과 서버 로그에 남기는 방식이다. `CODESWAP_EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `CODESWAP_EMAIL_FROM`을 설정하면 Resend REST API로 실제 발송을 시도하고 provider message id 또는 provider error를 응답에 포함한다. production 배포 환경에서는 Resend provider 또는 필수 env가 없을 때 mock 이메일을 만들지 않고 provider 설정 오류를 반환하며, Supabase outbox 설정이 있으면 실패 알림을 `notification_events`에 남긴다.
 
 provider 전송 실패는 `notification_events` outbox에 `PENDING`으로 저장한다. `/admin/notifications`는 최근 outbox 이벤트, 상태별 건수, payload 메타데이터, provider 오류, 다음 재시도 시각을 보여주고 `?status=`, `?type=`, `?page=` 쿼리로 상태/유형 필터와 페이지네이션을 적용한다. payload 원본은 유지하되 화면에서는 이메일을 부분 마스킹하고 토큰, secret, password, API key 계열 값을 숨긴다. `POST /api/admin/notifications/retry`는 due 이벤트를 다시 전송하고, 성공 시 `SENT`, 재시도 가능 실패 시 `FAILED`, 최대 시도 횟수 초과 시 `DEAD`로 갱신한다. 최대 시도 횟수는 `CODESWAP_NOTIFICATION_MAX_ATTEMPTS`로 조정한다.
 
-## 13. 미확정 사항
+## 13. MVP 확정 정책
 
-- Auth.js를 사용할지 Supabase Auth를 사용할지 최종 선택해야 한다.
-- 파일 저장소를 NCP Object Storage로 할지 Supabase Storage로 할지 정해야 한다.
-- 환불 승인 후 구매 자료 접근 권한을 유지할지 제한할지 정해야 한다.
-- 운영자가 직접 등록한 시드 상품은 검토 없이 바로 `ACTIVE`로 열지 정해야 한다.
-- ZIP 파일 최대 용량을 정해야 한다.
+- 인증은 Supabase Auth와 GitHub OAuth를 사용한다. 앱 도메인 권한은 `user_profiles.role`을 기준으로 판단한다.
+- 파일 저장소는 Supabase Storage를 사용한다. NCP Object Storage와 자동 배포 연동은 v1 이후 후보로 둔다.
+- 환불 승인 후에도 `library_items`는 보존한다. 주문 상태를 `REFUNDED`로 표시하고, 재다운로드 제한은 v0.2 권한 정책에서 별도 검토한다.
+- 운영자가 직접 등록하거나 seed로 준비한 공식 상품은 검토 없이 `ACTIVE`로 열 수 있다. 일반 판매자 상품은 운영자 검토 후 `ACTIVE`가 된다.
+- ZIP 파일 기본 최대 용량은 50MiB이며 `CODESWAP_UPLOAD_MAX_BYTES`로 조정한다.
+- 일반 판매 상품은 유료 중심으로 운영한다. `price_krw = 0`은 운영자 시드, 프로모션, 테스트 매물에 한해 허용한다.
 
 ## 14. 관련 문서
 

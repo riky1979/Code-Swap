@@ -269,11 +269,11 @@ Supabase
 | 필드 | 저장 위치 | 필수 | 입력 방식 | 공개 범위 |
 |---|---|---:|---|---|
 | 소스코드 ZIP | `listing_assets` | Y | 파일 업로드 | `PURCHASED_ONLY` |
-| README | `listing_assets` | Y | 파일 업로드 또는 Markdown | `PURCHASED_ONLY` |
-| Setup Guide | `listing_assets` | Y | 파일 업로드 또는 Markdown | `PURCHASED_ONLY` |
+| README | `listing_assets` | Y | 파일 업로드 | `PURCHASED_ONLY` |
+| Setup Guide | `listing_assets` | Y | 파일 업로드 | `PURCHASED_ONLY` |
 | `.env.example` | `listing_assets` | Y | 파일 업로드 | `PURCHASED_ONLY` |
 | 기타 문서 | `listing_assets` | N | 파일 업로드 | `PURCHASED_ONLY` |
-| GitHub 링크 | `listings.repository_url` | N | URL | 정책에 따라 공개 |
+| GitHub 링크 | `listings.repository_url` | N | URL | 운영자 검토용, 구매자 미노출 |
 
 ### GitHub 링크 정책
 
@@ -281,9 +281,10 @@ MVP에서는 GitHub Private 레포지토리 초대 자동화를 하지 않는다
 
 기본 정책:
 
-- GitHub 링크는 검토 참고용 또는 구매 후 참고용으로 입력받을 수 있다.
-- 구매자에게 노출할지 여부는 상품 등록 시 판매자가 선택하게 한다.
+- GitHub 링크는 운영자 검토 참고용으로 입력받을 수 있다.
+- 구매자에게는 MVP에서 노출하지 않는다.
 - 소스코드 제공의 기준은 업로드된 ZIP 파일이다.
+- 구매 후 GitHub 링크 노출과 private repo 초대는 v0.2 이후 별도 정책으로 검토한다.
 
 ### 파일 검증 규칙
 
@@ -359,19 +360,21 @@ MVP에서는 판매자 입력값과 업로드 여부를 기준으로 자동 보�
 ### MVP 기본 구매 권리
 
 ```text
-개인/상업적 사용 가능 · 수정 가능 · 재판매 금지
+개인/상업적 사용 가능 · 수정 가능 · 외주/클라이언트 프로젝트 사용 가능 · 재판매 금지
 ```
 
 ### MVP 기본 환불 정책
 
 ```text
 문서대로 실행했는데 핵심 기능이 동작하지 않는 경우, 구매 후 24시간 이내 환불 검토를 요청할 수 있습니다.
+상품 설명 불일치, 필수 파일 누락, 자료 접근 장애, 권리 문제는 24시간 이후에도 운영자가 검토할 수 있습니다.
 ```
 
 ### 검증 규칙
 
 - 가격은 0 이상 정수로 저장한다.
-- 무료 상품을 열지 여부는 정책적으로 별도 확정한다.
+- 일반 판매 상품은 유료 중심으로 운영한다.
+- `0원` 상품은 운영자 시드, 프로모션, 테스트 매물에 한해 허용한다.
 - MVP에서는 판매자가 구매 권리와 환불 정책을 임의 수정하지 않는다.
 
 ## 4.10 미리보기와 제출
@@ -530,10 +533,18 @@ stateDiagram-v2
 | secret 값 입력 의심 | 실제 API 키나 secret 값은 저장하지 마세요. 변수명만 입력해주세요. |
 | ZIP 누락 | 구매 후 제공할 소스코드 ZIP을 업로드해주세요. MVP에서는 ZIP 파일을 기준으로 자료를 제공합니다. |
 
-## 10. 미확정 사항
+## 10. MVP 확정 정책과 후속 후보
 
-- 무료 상품을 허용할지, 유료 상품만 허용할지 정해야 한다.
-- ZIP 파일 최대 용량을 정해야 한다.
-- GitHub 링크를 구매자에게 노출할지 판매자가 선택할 수 있게 할지 최종 결정해야 한다.
-- README와 Setup Guide를 파일 업로드로만 받을지, 에디터 입력도 허용할지 정해야 한다.
-- 운영자가 직접 등록한 시드 상품은 검토 없이 바로 `ACTIVE`로 열지 정해야 한다.
+### 확정
+
+- 일반 판매 상품은 유료 중심으로 운영하고, `0원` 상품은 운영자 시드, 프로모션, 테스트 매물에 한해 허용한다.
+- ZIP 파일 기본 최대 용량은 50MiB이며 `CODESWAP_UPLOAD_MAX_BYTES`로 조정한다.
+- GitHub 링크는 운영자 검토 참고용으로만 저장하고 구매자에게 노출하지 않는다.
+- README와 Setup Guide는 MVP에서 파일 업로드를 기준으로 받는다.
+- 운영자가 직접 등록하거나 seed로 준비한 공식 상품은 검토 없이 `ACTIVE`로 열 수 있다.
+
+### 후속 후보
+
+- self-serve 무료 상품 배포와 결제 없는 라이브러리 지급 흐름
+- README와 Setup Guide Markdown 에디터 입력
+- 판매자 선택에 따른 구매 후 GitHub 링크 노출 또는 private repo 초대

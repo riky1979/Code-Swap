@@ -1,5 +1,7 @@
 import { Listing, listings as fallbackListings } from "@/lib/listings";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getLicenseSummary, getRefundSummary } from "@/lib/policy-copy";
+import { canUseRuntimeMockFallback } from "@/lib/runtime-guards";
 
 export type LibraryAsset = {
   id: string;
@@ -180,10 +182,13 @@ export async function getLibraryItems(
   options: LibraryQueryOptions = {},
 ): Promise<LibraryItem[]> {
   const supabase = createSupabaseAdminClient();
-  const buyerId = buyerIdOverride ?? process.env.CODESWAP_DEV_BUYER_ID;
+  const buyerId = buyerIdOverride ??
+    (canUseRuntimeMockFallback() ? process.env.CODESWAP_DEV_BUYER_ID : undefined);
 
   if (!supabase || !buyerId) {
-    return applyLibraryQuery([getFallbackLibraryItem()], options);
+    return canUseRuntimeMockFallback()
+      ? applyLibraryQuery([getFallbackLibraryItem()], options)
+      : [];
   }
 
   const { data, error } = await supabase
@@ -211,10 +216,13 @@ export async function getLibraryItemByListingId(
   buyerIdOverride?: string,
 ): Promise<LibraryItem | null> {
   const supabase = createSupabaseAdminClient();
-  const buyerId = buyerIdOverride ?? process.env.CODESWAP_DEV_BUYER_ID;
+  const buyerId = buyerIdOverride ??
+    (canUseRuntimeMockFallback() ? process.env.CODESWAP_DEV_BUYER_ID : undefined);
 
   if (!supabase || !buyerId) {
-    return listingId === fallbackListings[0]?.id ? getFallbackLibraryItem() : null;
+    return canUseRuntimeMockFallback() && listingId === fallbackListings[0]?.id
+      ? getFallbackLibraryItem()
+      : null;
   }
 
   const listing = await getListingDetailBySlug(listingId);
@@ -340,8 +348,8 @@ function mapListingDetail(row: ListingDetailRow): LibraryListing {
       new Set(envVars.map((envVar) => envVar.service_name).filter(Boolean)),
     ) as string[],
     setupCommands: ["npm install", "npm run dev"],
-    refundPolicy: row.refund_summary,
-    licenseSummary: row.license_summary,
+    refundPolicy: getRefundSummary(row.refund_summary),
+    licenseSummary: getLicenseSummary(row.license_summary),
     accent: accentByType[row.type],
     assets,
   };

@@ -10,6 +10,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckoutPaymentButton } from "./CheckoutPaymentButton";
 import { getListing, getListingStaticParams } from "@/lib/listing-queries";
+import { canUseRuntimeMockFallback } from "@/lib/runtime-guards";
 
 type CheckoutPageProps = {
   params: Promise<{
@@ -19,6 +20,7 @@ type CheckoutPageProps = {
 
 const priceFormatter = new Intl.NumberFormat("ko-KR");
 
+export const dynamic = "force-dynamic";
 export const revalidate = 60;
 
 export async function generateStaticParams() {
@@ -88,11 +90,17 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
               <ShieldCheck size={20} />
               <strong>구매 권리</strong>
               <p>{listing.licenseSummary}</p>
+              <Link className="policy-note-link" href="/license">
+                표준 라이선스 보기
+              </Link>
             </div>
             <div className="policy-note light-note">
               <ReceiptText size={20} />
               <strong>환불 정책</strong>
               <p>{listing.refundPolicy}</p>
+              <Link className="policy-note-link" href="/refund-policy">
+                환불 정책 보기
+              </Link>
             </div>
           </section>
         </div>
@@ -119,6 +127,7 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
             listingId={listing.id}
             title={listing.title}
             priceKrw={listing.priceKrw}
+            allowMockPayment={canUseRuntimeMockFallback()}
             mockSuccessHref={successHref}
             failHref={failHref}
           />

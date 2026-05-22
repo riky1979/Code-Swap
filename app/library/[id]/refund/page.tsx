@@ -92,6 +92,27 @@ export default async function RefundRequestPage({ params }: RefundPageProps) {
             <strong>환불 정책</strong>
             <p>{item.listing.refundPolicy}</p>
           </div>
+          <div className="support-panel">
+            <strong>기본 검토</strong>
+            <p>
+              문서대로 실행했는데 핵심 기능이 동작하지 않는 경우, 구매 후
+              24시간 이내 환불 검토를 요청할 수 있습니다.
+            </p>
+          </div>
+          <div className="support-panel">
+            <strong>24시간 이후 예외</strong>
+            <p>
+              상품 설명 불일치, 필수 파일 누락, 자료 접근 장애, 권리 문제는
+              24시간 이후에도 운영자가 증빙을 확인해 검토할 수 있습니다.
+            </p>
+          </div>
+          <div className="support-panel">
+            <strong>자동 환불 아님</strong>
+            <p>
+              모든 요청은 운영자가 증빙, 상품 문서, 제공 자료를 함께 확인한 뒤
+              승인 또는 반려합니다.
+            </p>
+          </div>
         </aside>
       </section>
     </main>

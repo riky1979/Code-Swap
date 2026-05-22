@@ -6,6 +6,11 @@ import {
   resolveAssetUserId,
   touchLibraryAccessedAt,
 } from "@/lib/asset-access";
+import {
+  canUseRuntimeMockFallback,
+  getProductionConfigError,
+} from "@/lib/runtime-guards";
+import { redactSecretValues } from "@/lib/secret-redaction";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 type AssetContentRouteProps = {
@@ -50,16 +55,29 @@ export async function GET(request: Request, { params }: AssetContentRouteProps) 
   const supabase = createSupabaseAdminClient();
 
   if (!supabase) {
+    if (!canUseRuntimeMockFallback()) {
+      return NextResponse.json(
+        getProductionConfigError("asset_content", [
+          "NEXT_PUBLIC_SUPABASE_URL",
+          "SUPABASE_SERVICE_ROLE_KEY",
+        ]),
+        { status: 500 },
+      );
+    }
+
     const content = mockAssetContent[id];
 
     if (!content) {
       return NextResponse.json({ error: "ASSET_NOT_TEXT_READABLE" }, { status: 415 });
     }
 
+    const redaction = redactSecretValues(content);
+
     return NextResponse.json({
       mode: "mock",
       assetId: id,
-      content,
+      content: redaction.content,
+      redactedSecrets: redaction.redactedCount > 0,
     });
   }
 
@@ -108,11 +126,14 @@ export async function GET(request: Request, { params }: AssetContentRouteProps) 
     listingId: asset.listing_id,
   });
 
+  const redaction = redactSecretValues(await data.text());
+
   return NextResponse.json({
     mode: "supabase",
     assetId: asset.id,
     fileName: asset.file_name,
-    content: await data.text(),
+    content: redaction.content,
+    redactedSecrets: redaction.redactedCount > 0,
   });
 }
 

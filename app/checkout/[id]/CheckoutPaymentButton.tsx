@@ -33,6 +33,7 @@ type CheckoutPaymentButtonProps = {
   listingId: string;
   title: string;
   priceKrw: number;
+  allowMockPayment: boolean;
   mockSuccessHref: string;
   failHref: string;
 };
@@ -104,6 +105,7 @@ export function CheckoutPaymentButton({
   listingId,
   title,
   priceKrw,
+  allowMockPayment,
   mockSuccessHref,
   failHref,
 }: CheckoutPaymentButtonProps) {
@@ -167,6 +169,21 @@ export function CheckoutPaymentButton({
   }
 
   if (!tossClientKey) {
+    if (!allowMockPayment) {
+      return (
+        <div className="payment-action-stack">
+          <button className="primary-action full-width" disabled type="button">
+            결제 설정 필요
+            <CreditCard size={18} />
+          </button>
+          <p className="payment-note error">
+            배포 환경에서는 `NEXT_PUBLIC_TOSS_CLIENT_KEY` 없이 목업 결제 흐름을
+            사용할 수 없습니다.
+          </p>
+        </div>
+      );
+    }
+
     return (
       <div className="payment-action-stack">
         <Link className="primary-action full-width" href={mockSuccessHref}>

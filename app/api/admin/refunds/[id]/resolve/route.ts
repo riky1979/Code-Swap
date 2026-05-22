@@ -4,6 +4,10 @@ import {
   sendEmailNotification,
 } from "@/lib/notifications";
 import { resolveRequestAdminId } from "@/lib/auth/request";
+import {
+  canUseRuntimeMockFallback,
+  getProductionConfigError,
+} from "@/lib/runtime-guards";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 type ResolveRefundRouteProps = {
@@ -17,7 +21,8 @@ type ResolveRefundBody = {
   adminNote?: unknown;
 };
 
-type RefundAction = "approve" | "reject";
+type RefundAction = "approve" | "reject" | "review";
+type FinalRefundAction = Exclude<RefundAction, "review">;
 
 type RefundForResolve = {
   id: string;
@@ -37,12 +42,13 @@ type RefundResolvedNotifications = {
 const refundActionToStatus = {
   approve: "APPROVED",
   reject: "REJECTED",
+  review: "REVIEWING",
 } satisfies Record<RefundAction, string>;
 
 const refundActionToOrderStatus = {
   approve: "REFUNDED",
   reject: "DELIVERED",
-} satisfies Record<RefundAction, string>;
+} satisfies Record<FinalRefundAction, string>;
 
 export async function POST(request: Request, { params }: ResolveRefundRouteProps) {
   const { id } = await params;
@@ -67,14 +73,40 @@ export async function POST(request: Request, { params }: ResolveRefundRouteProps
   const resolvedAt = new Date().toISOString();
   const adminNote = typeof body.adminNote === "string" ? body.adminNote.trim() : "";
   const refundStatus = refundActionToStatus[body.action];
-  const orderStatus = refundActionToOrderStatus[body.action];
+  const orderStatus = isFinalRefundAction(body.action)
+    ? refundActionToOrderStatus[body.action]
+    : null;
 
   if (!supabase || !adminId) {
+    if (!canUseRuntimeMockFallback()) {
+      return NextResponse.json(
+        !supabase
+          ? getProductionConfigError("admin_refund_resolve", [
+              "NEXT_PUBLIC_SUPABASE_URL",
+              "SUPABASE_SERVICE_ROLE_KEY",
+            ])
+          : { error: "ADMIN_REQUIRED" },
+        { status: !supabase ? 500 : 401 },
+      );
+    }
+
+    if (body.action === "review") {
+      return NextResponse.json({
+        mode: "mock",
+        refundRequestId: id,
+        refundStatus,
+        orderStatus,
+        reviewedAt: resolvedAt,
+        adminNote: adminNote || null,
+        notifications: null,
+      });
+    }
+
     const notifications = await createRefundResolvedNotificationsForRecipients({
       refundRequestId: id,
       orderId: "mock-order",
       refundStatus,
-      orderStatus,
+      orderStatus: orderStatus ?? "DELIVERED",
       buyerEmail: "buyer@example.com",
       sellerEmail: "seller@example.com",
       listingTitle: "Mock listing",
@@ -105,6 +137,41 @@ export async function POST(request: Request, { params }: ResolveRefundRouteProps
   }
 
   const refundRow = refund as RefundForResolve;
+
+  if (body.action === "review") {
+    if (!["REQUESTED", "REVIEWING"].includes(refundRow.status)) {
+      return NextResponse.json({
+        error: "REFUND_REQUEST_ALREADY_RESOLVED",
+        currentStatus: refundRow.status,
+      }, { status: 409 });
+    }
+
+    const updateReviewResult = await supabase
+      .from("refund_requests")
+      .update({
+        status: refundStatus,
+        admin_note: adminNote || null,
+      })
+      .eq("id", id);
+
+    if (updateReviewResult.error) {
+      return NextResponse.json({ error: updateReviewResult.error.message }, { status: 500 });
+    }
+
+    return NextResponse.json({
+      mode: "supabase",
+      refundRequestId: id,
+      refundStatus,
+      orderStatus,
+      reviewedAt: resolvedAt,
+      adminNote: adminNote || null,
+      notifications: null,
+    });
+  }
+
+  if (!isFinalRefundAction(body.action) || !orderStatus) {
+    return NextResponse.json({ error: "INVALID_REFUND_ACTION" }, { status: 400 });
+  }
 
   if (refundRow.status === refundStatus) {
     return NextResponse.json({
@@ -260,10 +327,14 @@ async function resolveAdminId(
   supabase: NonNullable<ReturnType<typeof createSupabaseAdminClient>>,
 ) {
   return (await resolveRequestAdminId(request, supabase)) ??
-    process.env.CODESWAP_DEV_ADMIN_ID ??
+    (canUseRuntimeMockFallback() ? process.env.CODESWAP_DEV_ADMIN_ID : null) ??
     null;
 }
 
 function isRefundAction(action: unknown): action is RefundAction {
+  return action === "approve" || action === "reject" || action === "review";
+}
+
+function isFinalRefundAction(action: unknown): action is FinalRefundAction {
   return action === "approve" || action === "reject";
 }

@@ -6,6 +6,10 @@ import {
   KeyRound,
   Rocket,
 } from "lucide-react";
+import {
+  STANDARD_LICENSE_SUMMARY,
+  STANDARD_REFUND_SUMMARY,
+} from "@/lib/policy-copy";
 
 export type ListingType = "Code Pack" | "MVP Pack";
 
@@ -99,9 +103,8 @@ npm run dev
     ],
     externalServices: ["TossPayments", "Supabase"],
     setupCommands: ["npm install", "npm run dev"],
-    refundPolicy:
-      "문서대로 실행했는데 핵심 결제 플로우가 동작하지 않는 경우, 구매 후 24시간 이내 환불 검토를 요청할 수 있습니다.",
-    licenseSummary: "개인/상업적 사용 가능 · 수정 가능 · 재판매 금지",
+    refundPolicy: STANDARD_REFUND_SUMMARY,
+    licenseSummary: STANDARD_LICENSE_SUMMARY,
     accent: "#0f766e",
   },
   {
@@ -159,9 +162,8 @@ npm run dev
     ],
     externalServices: ["OpenAI API", "PostgreSQL", "Object Storage"],
     setupCommands: ["npm install", "npm run db:push", "npm run dev"],
-    refundPolicy:
-      "문서대로 설정했는데 문서 업로드와 요약 생성의 핵심 흐름이 동작하지 않는 경우, 구매 후 24시간 이내 환불 검토를 요청할 수 있습니다.",
-    licenseSummary: "개인/상업적 사용 가능 · 수정 가능 · 재판매 금지",
+    refundPolicy: STANDARD_REFUND_SUMMARY,
+    licenseSummary: STANDARD_LICENSE_SUMMARY,
     accent: "#b45309",
   },
   {
@@ -208,9 +210,8 @@ Supabase 테이블을 기준으로 사용자와 콘텐츠를 관리하는 운영
     ],
     externalServices: ["Supabase"],
     setupCommands: ["npm install", "npm run dev"],
-    refundPolicy:
-      "문서대로 실행했는데 관리자 목록 조회와 기본 수정 흐름이 동작하지 않는 경우, 구매 후 24시간 이내 환불 검토를 요청할 수 있습니다.",
-    licenseSummary: "개인/상업적 사용 가능 · 수정 가능 · 재판매 금지",
+    refundPolicy: STANDARD_REFUND_SUMMARY,
+    licenseSummary: STANDARD_LICENSE_SUMMARY,
     accent: "#2563eb",
   },
 ];

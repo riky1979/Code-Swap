@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { accessTokenCookieName } from "@/lib/auth/request";
+import { canUseRuntimeMockFallback } from "@/lib/runtime-guards";
 import { createSupabasePublicClient, createSupabaseUserClient } from "@/lib/supabase/client";
 
 export type ServerAuthProfile = {
@@ -13,6 +14,10 @@ export async function requireSellerAccess(nextPath: string): Promise<ServerAuthP
 
   if (profile) {
     return profile;
+  }
+
+  if (!canUseRuntimeMockFallback()) {
+    redirectToLogin(nextPath, "config");
   }
 
   return {
@@ -28,6 +33,10 @@ export async function requireBuyerAccess(nextPath: string): Promise<ServerAuthPr
     return profile;
   }
 
+  if (!canUseRuntimeMockFallback()) {
+    redirectToLogin(nextPath, "config");
+  }
+
   return {
     id: process.env.CODESWAP_DEV_BUYER_ID ?? "mock-buyer",
     role: "USER",
@@ -38,6 +47,10 @@ export async function requireAdminAccess(nextPath: string): Promise<ServerAuthPr
   const profile = await getServerAuthProfile(nextPath);
 
   if (!profile) {
+    if (!canUseRuntimeMockFallback()) {
+      redirectToLogin(nextPath, "config");
+    }
+
     return {
       id: process.env.CODESWAP_DEV_ADMIN_ID ?? "mock-admin",
       role: "ADMIN",
@@ -102,7 +115,7 @@ async function getServerAuthProfile(nextPath: string): Promise<ServerAuthProfile
   };
 }
 
-function redirectToLogin(nextPath: string, reason?: "expired"): never {
+function redirectToLogin(nextPath: string, reason?: "expired" | "config"): never {
   const searchParams = new URLSearchParams({ next: nextPath });
 
   if (reason) {

@@ -60,6 +60,8 @@ export function AssetContentPreview({ assets }: AssetContentPreviewProps) {
           },
         });
         const result = (await response.json()) as { content?: string; error?: string };
+        const redactedSecrets =
+          "redactedSecrets" in result && result.redactedSecrets === true;
 
         if (!isActive) {
           return;
@@ -77,7 +79,9 @@ export function AssetContentPreview({ assets }: AssetContentPreviewProps) {
         setContentState({
           status: "success",
           content: result.content,
-          message: "문서 본문을 불러왔습니다.",
+          message: redactedSecrets
+            ? "문서 본문을 불러왔습니다. secret-like 값은 숨김 처리했습니다."
+            : "문서 본문을 불러왔습니다.",
         });
       } catch (error) {
         if (!isActive) {

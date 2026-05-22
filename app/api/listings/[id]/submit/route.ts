@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { resolveRequestUserId } from "@/lib/auth/request";
+import {
+  canUseRuntimeMockFallback,
+  getProductionConfigError,
+} from "@/lib/runtime-guards";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 type SubmitRouteProps = {
@@ -34,6 +38,18 @@ export async function POST(request: Request, { params }: SubmitRouteProps) {
   const sellerId = supabase ? await resolveSellerId(request, supabase) : null;
 
   if (!supabase || !sellerId) {
+    if (!canUseRuntimeMockFallback()) {
+      return NextResponse.json(
+        !supabase
+          ? getProductionConfigError("listing_submit", [
+              "NEXT_PUBLIC_SUPABASE_URL",
+              "SUPABASE_SERVICE_ROLE_KEY",
+            ])
+          : { error: "SELLER_REQUIRED" },
+        { status: !supabase ? 500 : 401 },
+      );
+    }
+
     return NextResponse.json({
       mode: "mock",
       listingId: id,
@@ -116,7 +132,7 @@ async function resolveSellerId(
   supabase: NonNullable<ReturnType<typeof createSupabaseAdminClient>>,
 ) {
   return (await resolveRequestUserId(request, supabase)) ??
-    process.env.CODESWAP_DEV_SELLER_ID ??
+    (canUseRuntimeMockFallback() ? process.env.CODESWAP_DEV_SELLER_ID : null) ??
     null;
 }
 

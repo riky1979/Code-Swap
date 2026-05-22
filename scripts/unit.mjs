@@ -10,6 +10,21 @@ const {
   createSellerInquiryNotificationUpdate,
   shouldSyncSellerInquiryNotification,
 } = loadTsModule("lib/notification-retry.ts");
+const {
+  canUseRuntimeMockFallback,
+  getMissingProductionEnv,
+  getProductionConfigError,
+  isProductionDeployment,
+} = loadTsModule("lib/runtime-guards.ts");
+const {
+  formatSettlementDateInput,
+  getBusinessDaysElapsed,
+  getNextManualSettlementDate,
+  getRefundOperationalSla,
+  getSellerInquiryOperationalSla,
+  getSettlementHoldReason,
+} = loadTsModule("lib/operations-sla.ts");
+const { redactSecretValues } = loadTsModule("lib/secret-redaction.ts");
 
 assertEqual(
   buildHref("/", {
@@ -79,6 +94,143 @@ assertDeepEqual(
     provider_error: "provider timeout",
   },
   "failed seller inquiry retry should persist terminal provider error",
+);
+
+assertEqual(
+  isProductionDeployment({ CODESWAP_DEPLOY_ENV: "production" }),
+  true,
+  "CODESWAP_DEPLOY_ENV=production should mark a production deployment",
+);
+
+assertEqual(
+  isProductionDeployment({ NODE_ENV: "production" }),
+  false,
+  "NODE_ENV alone should not disable local smoke mock fallback",
+);
+
+assertEqual(
+  canUseRuntimeMockFallback({ VERCEL_ENV: "production" }),
+  false,
+  "production deployments should not use runtime mock fallback",
+);
+
+assertDeepEqual(
+  getMissingProductionEnv(["TOSS_SECRET_KEY"], {
+    CODESWAP_DEPLOY_ENV: "production",
+  }),
+  ["TOSS_SECRET_KEY"],
+  "production env check should report missing required values",
+);
+
+assertDeepEqual(
+  getProductionConfigError("payment_confirm", ["TOSS_SECRET_KEY"]),
+  {
+    error: "PRODUCTION_CONFIG_MISSING",
+    feature: "payment_confirm",
+    missingEnv: ["TOSS_SECRET_KEY"],
+  },
+  "production config error should expose feature and env names only",
+);
+
+assertEqual(
+  getBusinessDaysElapsed(
+    "2026-05-15T09:00:00.000Z",
+    new Date("2026-05-18T09:00:00.000Z"),
+  ),
+  1,
+  "business day SLA should skip weekend dates",
+);
+
+assertDeepEqual(
+  getRefundOperationalSla(
+    "REQUESTED",
+    "2026-05-18T09:00:00.000Z",
+    new Date("2026-05-20T09:00:00.000Z"),
+  ),
+  {
+    elapsedBusinessDays: 2,
+    isDueSoon: false,
+    isOverdue: true,
+    label: "1차 확인 SLA",
+    targetBusinessDays: 1,
+  },
+  "requested refunds should be overdue after one business day",
+);
+
+assertDeepEqual(
+  getSellerInquiryOperationalSla(
+    "OPEN",
+    "2026-05-18T09:00:00.000Z",
+    new Date("2026-05-20T09:00:00.000Z"),
+  ),
+  {
+    elapsedBusinessDays: 2,
+    isDueSoon: true,
+    isOverdue: false,
+    label: "응답 SLA",
+    targetBusinessDays: 2,
+  },
+  "seller inquiries should warn on the second business day",
+);
+
+assertEqual(
+  getSettlementHoldReason({
+    cutoffDate: new Date("2026-05-20T23:59:59.999Z"),
+    deliveredAt: "2026-05-10T09:00:00.000Z",
+    paymentStatus: "DELIVERED",
+    refundStatuses: [],
+  }),
+  null,
+  "delivered orders older than D+7 without open refunds should be settlement candidates",
+);
+
+assertEqual(
+  getSettlementHoldReason({
+    cutoffDate: new Date("2026-05-20T23:59:59.999Z"),
+    deliveredAt: "2026-05-18T09:00:00.000Z",
+    paymentStatus: "DELIVERED",
+    refundStatuses: [],
+  }),
+  "D7_HOLD",
+  "D+7 hold should exclude recent delivered orders",
+);
+
+assertEqual(
+  getSettlementHoldReason({
+    cutoffDate: new Date("2026-05-20T23:59:59.999Z"),
+    deliveredAt: "2026-05-10T09:00:00.000Z",
+    paymentStatus: "DELIVERED",
+    refundStatuses: ["REQUESTED"],
+  }),
+  "OPEN_REFUND",
+  "open refund requests should hold settlement candidates",
+);
+
+assertEqual(
+  formatSettlementDateInput(getNextManualSettlementDate(new Date("2026-05-23T09:00:00.000Z"))),
+  "2026-05-25",
+  "manual settlement date should use the next 10th or 25th weekday",
+);
+
+assertDeepEqual(
+  redactSecretValues([
+    "TOSS_SECRET_KEY=test_sk_live_1234567890",
+    "SUPABASE_SERVICE_ROLE_KEY=",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY=public-anon-key-value",
+    "OPENAI_API_KEY=your_openai_api_key",
+    "AUTH_SECRET=replace-me-with-real-secret",
+  ].join("\n")),
+  {
+    content: [
+      "TOSS_SECRET_KEY=[REDACTED]",
+      "SUPABASE_SERVICE_ROLE_KEY=",
+      "NEXT_PUBLIC_SUPABASE_ANON_KEY=public-anon-key-value",
+      "OPENAI_API_KEY=your_openai_api_key",
+      "AUTH_SECRET=[REDACTED]",
+    ].join("\n"),
+    redactedCount: 2,
+  },
+  "secret redaction should hide real-looking sensitive env values only",
 );
 
 console.log("Unit tests passed");

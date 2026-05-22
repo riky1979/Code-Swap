@@ -81,7 +81,7 @@ export default async function Home({ searchParams }: HomeProps) {
           <a className="active" href="#">
             마켓
           </a>
-          <Link href="/sell">판매하기</Link>
+          <Link href="/seller/apply">판매자 신청</Link>
           <Link href="/seller">내 상품</Link>
           <Link href="/library">내 라이브러리</Link>
           <Link href="/admin/reviews">검토 대기</Link>
@@ -106,8 +106,8 @@ export default async function Home({ searchParams }: HomeProps) {
             <p className="eyebrow">Developer marketplace</p>
             <h1>오늘 실행 가능한 코드 상품</h1>
           </div>
-          <Link className="primary-action" href="/sell">
-            판매 등록
+          <Link className="primary-action" href="/seller/apply">
+            판매자 신청
             <ArrowUpRight size={18} />
           </Link>
         </header>
@@ -266,8 +266,8 @@ export default async function Home({ searchParams }: HomeProps) {
                         : "Supabase에 `ACTIVE` 상태의 상품이 없으면 이 상태가 표시됩니다. 첫 Launch Pack을 등록해 마켓 피드를 채워보세요."}
                     </p>
                   </div>
-                  <Link className="primary-action" href="/sell">
-                    판매 등록
+                  <Link className="primary-action" href="/seller/apply">
+                    판매자 신청
                     <ArrowUpRight size={18} />
                   </Link>
                 </section>

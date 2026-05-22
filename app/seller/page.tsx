@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   ArrowUpRight,
   CircleDollarSign,
+  ClipboardCheck,
   Clock3,
   ListChecks,
   PackageCheck,
@@ -96,6 +97,10 @@ export default async function SellerDashboardPage({ searchParams }: SellerDashbo
         <Link className="primary-action" href="/sell">
           새 상품 등록
           <PlusCircle size={18} />
+        </Link>
+        <Link className="secondary-action compact-action" href="/seller/apply">
+          판매자 신청 안내
+          <ClipboardCheck size={17} />
         </Link>
         <Link className="secondary-action compact-action" href="/admin/reviews">
           검토 큐 확인
@@ -244,6 +249,10 @@ export default async function SellerDashboardPage({ searchParams }: SellerDashbo
             <Link className="primary-action compact-action" href="/sell">
               판매 등록 시작
               <PlusCircle size={17} />
+            </Link>
+            <Link className="secondary-action compact-action" href="/seller/apply">
+              신청 기준 보기
+              <ClipboardCheck size={17} />
             </Link>
           </section>
         ) : null}

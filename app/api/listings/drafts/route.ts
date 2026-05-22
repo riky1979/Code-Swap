@@ -1,5 +1,13 @@
 import { NextResponse } from "next/server";
 import { resolveRequestUserId } from "@/lib/auth/request";
+import {
+  STANDARD_LICENSE_SUMMARY,
+  STANDARD_REFUND_SUMMARY,
+} from "@/lib/policy-copy";
+import {
+  canUseRuntimeMockFallback,
+  getProductionConfigError,
+} from "@/lib/runtime-guards";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 type DraftPayload = {
@@ -24,9 +32,6 @@ type DraftPayload = {
   launchChecks?: boolean[];
 };
 
-const DEFAULT_LICENSE = "개인/상업적 사용 가능 · 수정 가능 · 재판매 금지";
-const DEFAULT_REFUND =
-  "문서대로 실행했는데 핵심 기능이 동작하지 않는 경우, 구매 후 24시간 이내 환불 검토를 요청할 수 있습니다.";
 const editableStatuses = new Set(["DRAFT", "NEEDS_CHANGES"]);
 
 export async function POST(request: Request) {
@@ -41,6 +46,18 @@ export async function POST(request: Request) {
   const sellerId = supabase ? await resolveSellerId(request, supabase) : null;
 
   if (!supabase || !sellerId) {
+    if (!canUseRuntimeMockFallback()) {
+      return NextResponse.json(
+        !supabase
+          ? getProductionConfigError("listing_draft_save", [
+              "NEXT_PUBLIC_SUPABASE_URL",
+              "SUPABASE_SERVICE_ROLE_KEY",
+            ])
+          : { error: "SELLER_REQUIRED" },
+        { status: !supabase ? 500 : 401 },
+      );
+    }
+
     return NextResponse.json({
       draftId: payload.draftId ?? crypto.randomUUID(),
       mode: "mock",
@@ -81,8 +98,8 @@ export async function POST(request: Request) {
     estimated_monthly_cost_min_krw: toIntegerOrNull(fields.monthlyCostMin),
     estimated_monthly_cost_max_krw: toIntegerOrNull(fields.monthlyCostMax),
     launch_pack_score: (payload.launchChecks ?? []).filter(Boolean).length,
-    license_summary: DEFAULT_LICENSE,
-    refund_summary: DEFAULT_REFUND,
+    license_summary: STANDARD_LICENSE_SUMMARY,
+    refund_summary: STANDARD_REFUND_SUMMARY,
   };
 
   const listingResult = draftId
@@ -178,7 +195,7 @@ async function resolveSellerId(
   supabase: NonNullable<ReturnType<typeof createSupabaseAdminClient>>,
 ) {
   return (await resolveRequestUserId(request, supabase)) ??
-    process.env.CODESWAP_DEV_SELLER_ID ??
+    (canUseRuntimeMockFallback() ? process.env.CODESWAP_DEV_SELLER_ID : null) ??
     null;
 }
 

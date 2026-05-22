@@ -1,4 +1,5 @@
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getRefundOperationalSla } from "@/lib/operations-sla";
 
 export type AdminRefundRequest = {
   id: string;
@@ -10,7 +11,10 @@ export type AdminRefundRequest = {
   status: "REQUESTED" | "REVIEWING" | "APPROVED" | "REJECTED" | "REFUNDED";
   reasonCode: string;
   description: string;
+  adminNote: string | null;
   requestedAt: string;
+  resolvedAt: string | null;
+  updatedAt: string;
   amountKrw: number;
   evidenceAsset: {
     id: string;
@@ -34,7 +38,10 @@ type RefundRequestRow = {
   status: AdminRefundRequest["status"];
   reason_code: string;
   description: string;
+  admin_note: string | null;
   requested_at: string;
+  resolved_at: string | null;
+  updated_at: string;
   evidence_asset_id: string | null;
   orders?: {
     amount_krw: number;
@@ -87,7 +94,10 @@ const refundSelect = `
   status,
   reason_code,
   description,
+  admin_note,
   requested_at,
+  resolved_at,
+  updated_at,
   evidence_asset_id,
   orders(amount_krw),
   listings(title, slug),
@@ -124,10 +134,13 @@ export async function getAdminRefundRequests(
   return applyRefundQuery((data as unknown as RefundRequestRow[]).map(mapRefundRequest), options);
 }
 
-export function getAdminRefundSummary(refunds: AdminRefundRequest[]) {
+export function getAdminRefundSummary(refunds: AdminRefundRequest[], now = new Date()) {
   return {
     requestedCount: refunds.filter((refund) => refund.status === "REQUESTED").length,
     reviewingCount: refunds.filter((refund) => refund.status === "REVIEWING").length,
+    slaOverdueCount: refunds.filter((refund) =>
+      getRefundOperationalSla(refund.status, refund.requestedAt, now).isOverdue,
+    ).length,
     totalAmountKrw: refunds.reduce((sum, refund) => sum + refund.amountKrw, 0),
   };
 }
@@ -148,7 +161,10 @@ function mapRefundRequest(row: RefundRequestRow): AdminRefundRequest {
     status: row.status,
     reasonCode: row.reason_code,
     description: row.description,
+    adminNote: row.admin_note,
     requestedAt: row.requested_at,
+    resolvedAt: row.resolved_at,
+    updatedAt: row.updated_at,
     amountKrw: row.orders?.amount_krw ?? 0,
     evidenceAsset: evidenceAsset
       ? {
@@ -176,7 +192,10 @@ function getFallbackRefundRequests(): AdminRefundRequest[] {
       reasonCode: "CORE_FEATURE_NOT_WORKING",
       description:
         "문서대로 실행했지만 결제 승인 API가 동작하지 않아 환불 검토를 요청합니다.",
+      adminNote: "판매자 재현 가능 여부 확인 예정",
       requestedAt: new Date().toISOString(),
+      resolvedAt: null,
+      updatedAt: new Date().toISOString(),
       amountKrw: 29000,
       evidenceAsset: {
         id: "20000000-0000-0000-0000-000000000003",

@@ -76,7 +76,7 @@ async function main() {
     );
     await assertHtml("/admin/notifications", ["알림 Outbox", "지금 재시도"], adminToken);
     await assertAdminPageRejectsUser(buyerToken);
-    await assertStorageReadFlow(sellerToken, buyerToken);
+    await assertStorageReadFlow(adminToken, sellerToken, buyerToken);
     await assertStorageUploadFlow(sellerToken, buyerToken);
     await assertSellerInquiryWriteFlow(sellerToken, buyerToken);
 
@@ -192,11 +192,23 @@ async function uploadFixture(bucketName, path, content, contentType) {
   assert(!error, `${bucketName}/${path} fixture upload should succeed: ${error?.message}`);
 }
 
-async function assertStorageReadFlow(sellerToken, buyerToken) {
+async function assertStorageReadFlow(adminToken, sellerToken, buyerToken) {
   const publicSignedUrl = await getJson(`/api/assets/${seed.assetIds.screenshot}/signed-url`);
 
   assert(publicSignedUrl.mode === "supabase", "public asset signed URL should use Supabase mode");
   assert(Boolean(publicSignedUrl.signedUrl), "public asset should return signed URL");
+  assert(publicSignedUrl.expiresIn <= 3600, "public signed URL expiry should be bounded");
+
+  const unauthenticatedPrivateAsset = await getJson(
+    `/api/assets/${seed.assetIds.sourceZip}/signed-url`,
+    undefined,
+    401,
+  );
+
+  assert(
+    unauthenticatedPrivateAsset.error === "AUTH_REQUIRED",
+    "private asset signed URL should require authentication",
+  );
 
   const readmeContent = await getJson(`/api/assets/${seed.assetIds.readme}/content`, sellerToken);
 
@@ -206,10 +218,29 @@ async function assertStorageReadFlow(sellerToken, buyerToken) {
     "private text asset should return uploaded fixture content",
   );
 
-  const privateSignedUrl = await getJson(`/api/assets/${seed.assetIds.sourceZip}/signed-url`, buyerToken);
+  const buyerSignedUrl = await getJson(`/api/assets/${seed.assetIds.sourceZip}/signed-url`, buyerToken);
 
-  assert(privateSignedUrl.mode === "supabase", "purchased asset signed URL should use Supabase mode");
-  assert(Boolean(privateSignedUrl.signedUrl), "purchased asset should return signed URL");
+  assert(buyerSignedUrl.mode === "supabase", "buyer signed URL should use Supabase mode");
+  assert(Boolean(buyerSignedUrl.signedUrl), "buyer should receive purchased asset signed URL");
+  assert(buyerSignedUrl.fileName === "toss-membership-starter.zip", "buyer signed URL should include file name");
+
+  const sellerSignedUrl = await getJson(`/api/assets/${seed.assetIds.sourceZip}/signed-url`, sellerToken);
+
+  assert(sellerSignedUrl.mode === "supabase", "seller signed URL should use Supabase mode");
+  assert(Boolean(sellerSignedUrl.signedUrl), "seller should access own private asset");
+
+  const adminSignedUrl = await getJson(`/api/assets/${seed.assetIds.sourceZip}/signed-url`, adminToken);
+
+  assert(adminSignedUrl.mode === "supabase", "admin signed URL should use Supabase mode");
+  assert(Boolean(adminSignedUrl.signedUrl), "admin should access private asset");
+
+  const adminReadmeContent = await getJson(`/api/assets/${seed.assetIds.readme}/content`, adminToken);
+
+  assert(adminReadmeContent.mode === "supabase", "admin text asset content should use Supabase mode");
+  assert(
+    adminReadmeContent.content?.includes("Supabase smoke fixture README"),
+    "admin should read private text asset content",
+  );
 }
 
 async function assertRlsFailureFlow(buyerToken, sellerToken) {
@@ -437,13 +468,16 @@ async function postForm(path, formData, token, expectedStatus = 200) {
   return json;
 }
 
-async function getJson(path, token) {
+async function getJson(path, token, expectedStatus = 200) {
   const response = await fetch(`${server.baseUrl}${path}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   });
   const json = await response.json();
 
-  assert(response.status === 200, `${path} should return 200, received ${response.status}: ${JSON.stringify(json)}`);
+  assert(
+    response.status === expectedStatus,
+    `${path} should return ${expectedStatus}, received ${response.status}: ${JSON.stringify(json)}`,
+  );
   return json;
 }
 

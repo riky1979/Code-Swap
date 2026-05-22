@@ -94,6 +94,35 @@ export const smokePageCases = [
     ],
   },
   {
+    name: "policy-pages",
+    paths: [
+      "/terms",
+      "/privacy",
+      "/refund-policy",
+      "/license",
+      "/seller-terms",
+      "/support",
+    ],
+    ui: [
+      {
+        path: "/license",
+        includes: [
+          "CodeSwap Standard License v1",
+          "외주/클라이언트 프로젝트 사용 가능",
+          "재판매 금지",
+        ],
+      },
+      {
+        path: "/refund-policy",
+        includes: [
+          "환불 정책",
+          "24시간 이후에도 운영자가 검토",
+          "필수 파일 누락",
+        ],
+      },
+    ],
+  },
+  {
     name: "checkout-and-library",
     paths: [
       "/checkout/toss-membership-starter",
@@ -142,6 +171,7 @@ export const smokePageCases = [
       "/library/toss-membership-starter/refund",
       "/forbidden?reason=purchase&next=/library/missing",
       "/seller",
+      "/seller/apply",
       "/seller/listings/toss-membership-starter",
       "/seller/inquiries",
       "/seller/inquiries?status=OPEN",
@@ -172,8 +202,34 @@ export const smokePageCases = [
         ],
       },
       {
+        path: "/library/toss-membership-starter/refund",
+        includes: [
+          "REFUND REQUEST",
+          "기본 검토",
+          "24시간 이후 예외",
+          "자동 환불 아님",
+          "중대 예외 사유",
+        ],
+      },
+      {
+        path: "/seller/apply",
+        includes: [
+          "SELLER APPLICATION",
+          "유료 베타 판매자 신청",
+          "70점 이상",
+          "신청 폼 필수 항목",
+          "승인 점수표",
+          "support@codeswap.local",
+        ],
+      },
+      {
         path: "/seller",
-        includes: ["내 상품 상세", "판매 내역 보기", "문의 내역 보기"],
+        includes: [
+          "내 상품 상세",
+          "판매자 신청 안내",
+          "판매 내역 보기",
+          "문의 내역 보기",
+        ],
         pagination: [
           ["이전", "/seller", true],
           ["다음", "/seller?page=2", false],
@@ -184,6 +240,11 @@ export const smokePageCases = [
         includes: [
           "SELLER INQUIRIES",
           "판매자 문의 내역",
+          "2영업일",
+          "SLA 초과",
+          "상태 변경 이력",
+          "SLA 기준",
+          "응답 기준",
           "미처리",
           "처리 완료",
           "판매자 메모",
@@ -204,6 +265,8 @@ export const smokePageCases = [
         includes: [
           "조건: ",
           "처리 상태: 미처리",
+          "2영업일",
+          "SLA 기준",
           "구매 전 TossPayments 테스트 계정",
         ],
         links: [["전체", "/seller/inquiries"]],
@@ -276,8 +339,44 @@ export const smokePageCases = [
       "/admin",
       "/admin/reviews",
       "/admin/reviews?page=2",
+      "/admin/launch",
+      "/admin/release",
+      "/admin/settlements",
+      "/admin/settlements?status=ELIGIBLE&sort=amount",
+      "/admin/settlements?status=HELD",
     ],
     ui: [
+      {
+        path: "/admin",
+        includes: ["수동 정산 후보", "정산 가능", "출시 운영 점검", "릴리스 준비 상태"],
+      },
+      {
+        path: "/admin/release",
+        includes: [
+          "RELEASE READINESS",
+          "릴리스 준비 상태",
+          "Go/No-Go 필수 검증",
+          "Production 환경",
+          "공급 준비",
+          "운영 큐",
+          "production 배포 표식",
+          "NEXT_PUBLIC_SUPABASE_URL",
+          "릴리스 기록",
+        ],
+      },
+      {
+        path: "/admin/launch",
+        includes: [
+          "LAUNCH OPERATIONS",
+          "출시 운영 점검",
+          "출시 후 24시간 점검",
+          "4주 KPI 수동 집계표",
+          "판매자 신청 수",
+          "첫 4주 구매 수",
+          "환불 요청률",
+          "운영 확인 링크",
+        ],
+      },
       {
         path: "/admin/reviews?page=2",
         includes: ["총 ", "페이지"],
@@ -285,6 +384,33 @@ export const smokePageCases = [
       {
         path: "/admin/reviews",
         includes: ["구매자 리뷰 관리", "리뷰 숨김", "검증된 구매", "공개"],
+      },
+      {
+        path: "/admin/settlements",
+        includes: [
+          "SETTLEMENT SUPPORT",
+          "정산 후보",
+          "수동 정산 기준",
+          "D+7 보류",
+          "열린 환불 요청",
+          "플랫폼 수수료",
+          "mock-sale-001",
+        ],
+      },
+      {
+        path: "/admin/settlements?status=ELIGIBLE&sort=amount",
+        includes: ["조건: ", "상태: 정산 가능", "정렬: 지급액 높은순", "mock-sale-001"],
+        selects: [
+          {
+            ariaLabel: "정산 후보 정렬",
+            options: [
+              ["eligible", "정산 가능일순"],
+              ["amount", "지급액 높은순"],
+              ["seller", "판매자순"],
+            ],
+            selectedValue: "amount",
+          },
+        ],
       },
     ],
   },
@@ -307,7 +433,15 @@ export const smokePageCases = [
       },
       {
         path: "/admin/refunds?status=REQUESTED&q=buyer&sort=amount",
-        includes: ["조건: ", "상태: 요청", "검색: buyer", "정렬: 금액 높은순"],
+        includes: [
+          "조건: ",
+          "상태: 요청",
+          "검색: buyer",
+          "정렬: 금액 높은순",
+          "SLA 초과",
+          "상태 변경 이력",
+          "검토 중 저장",
+        ],
         links: [
           ["초기화", "/admin/refunds?status=REQUESTED"],
           ["전체", "/admin/refunds?q=buyer&sort=amount"],

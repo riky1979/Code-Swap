@@ -1,4 +1,8 @@
 import { NextResponse } from "next/server";
+import {
+  canUseRuntimeMockFallback,
+  getProductionConfigError,
+} from "@/lib/runtime-guards";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 type UserProfileUpdate = {
@@ -12,6 +16,16 @@ export async function POST(request: Request) {
   const supabase = createSupabaseAdminClient();
 
   if (!supabase) {
+    if (!canUseRuntimeMockFallback()) {
+      return NextResponse.json(
+        getProductionConfigError("profile_sync", [
+          "NEXT_PUBLIC_SUPABASE_URL",
+          "SUPABASE_SERVICE_ROLE_KEY",
+        ]),
+        { status: 500 },
+      );
+    }
+
     return NextResponse.json({
       mode: "mock",
       profileSynced: false,
