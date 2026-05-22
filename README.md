@@ -9,10 +9,12 @@ Use the repository Node version first.
 ```bash
 nvm use
 npm ci
+cp .env.example .env.local
 npm run dev
 ```
 
 Required local tool versions are declared in `package.json`, `.nvmrc`, `.node-version`, and `.npmrc`.
+Leave production secrets empty for local mock/fallback development, and fill the Supabase/Toss/Resend values only in real integration or deployment environments.
 
 ## Verification
 

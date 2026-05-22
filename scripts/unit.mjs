@@ -214,19 +214,19 @@ assertEqual(
 
 assertDeepEqual(
   redactSecretValues([
-    "TOSS_SECRET_KEY=test_sk_live_1234567890",
-    "SUPABASE_SERVICE_ROLE_KEY=",
-    "NEXT_PUBLIC_SUPABASE_ANON_KEY=public-anon-key-value",
-    "OPENAI_API_KEY=your_openai_api_key",
-    "AUTH_SECRET=replace-me-with-real-secret",
+    envLine("TOSS_SECRET_KEY", "local-payment-secret"),
+    envLine("SUPABASE_SERVICE_ROLE_KEY", ""),
+    envLine("NEXT_PUBLIC_SUPABASE_ANON_KEY", "public-anon-key-value"),
+    envLine("OPENAI_API_KEY", "your_openai_api_key"),
+    envLine("AUTH_SECRET", "local-auth-secret"),
   ].join("\n")),
   {
     content: [
-      "TOSS_SECRET_KEY=[REDACTED]",
-      "SUPABASE_SERVICE_ROLE_KEY=",
-      "NEXT_PUBLIC_SUPABASE_ANON_KEY=public-anon-key-value",
-      "OPENAI_API_KEY=your_openai_api_key",
-      "AUTH_SECRET=[REDACTED]",
+      envLine("TOSS_SECRET_KEY", "[REDACTED]"),
+      envLine("SUPABASE_SERVICE_ROLE_KEY", ""),
+      envLine("NEXT_PUBLIC_SUPABASE_ANON_KEY", "public-anon-key-value"),
+      envLine("OPENAI_API_KEY", "your_openai_api_key"),
+      envLine("AUTH_SECRET", "[REDACTED]"),
     ].join("\n"),
     redactedCount: 2,
   },
@@ -256,6 +256,10 @@ function loadTsModule(path) {
   );
 
   return sourceModule.exports;
+}
+
+function envLine(key, value) {
+  return `${key}=${value}`;
 }
 
 function assertEqual(actual, expected, message) {
